@@ -448,9 +448,14 @@ function sick() {
   const A = D.alert, box = $('sick'); box.replaceChildren(); if (!A) { box.hidden = true; return; }
   box.hidden = false;
   const ans = {yes: 'YES', maybe: 'MAYBE', no: 'NOPE'}[A.level];
-  const w = A.level === 'yes' ? `${A.n6} of ${A.n} models put 6″+ on the summit by ${A.dow} morning (median ${A.median}″). Fake the plague and send it.` :
-    A.level === 'maybe' ? `Median ${A.median}″ up top by ${A.dow} morning, and only ${A.n6} of ${A.n} models say 6″+. Keep a fake cough in your back pocket.` :
-    `Median ${A.median}″ up top through ${A.dow}. Go to work, nerd.`;
+  // The verdict is about TOMORROW. Weekends get "worth getting up for" wording, weekdays get "call in sick".
+  const wkend = /^(Sat|Sun)/.test(A.dow), k0 = stokeScore(0).s;
+  const later = D.report.map((_, i) => ({i, s: stokeScore(i).s})).slice(2).filter(x => x.s >= 5 && x.s > stokeScore(1).s).sort((a, b) => b.s - a.s)[0];
+  const laterTxt = later ? ` ${D.report[later.i].label.split(" ")[0]} looks better (${later.s}/10).` : '';
+  const todayTxt = k0 >= 6 ? ' Today\'s the day, not tomorrow.' : '';
+  const w = A.level === 'yes' ? `${A.n6} of ${A.n} models put 6″+ on the summit by ${A.dow} morning (median ${A.median}″). ` + (wkend ? 'Set the alarm early and beat the parking lot.' : 'Fake the plague and send it.') :
+    A.level === 'maybe' ? `Median ${A.median}″ up top by ${A.dow} morning, and only ${A.n6} of ${A.n} models say 6″+. ` + (wkend ? 'Go if you were going anyway.' : 'Keep a fake cough in your back pocket.') :
+    todayTxt.trim() + (todayTxt ? ' ' : '') + `Only ${A.median}″ of new up top by ${A.dow} morning.` + (wkend ? (later ? ' Sleep in.' : ' Groomer day if you go.') : ' Go to work, nerd.') + laterTxt;
   const TR = D.resort ? terrain() : null;
   let cav = '';
   if (A.level !== 'no' && TR) {
@@ -458,7 +463,7 @@ function sick() {
     else if (TR.frac < 0.25) cav = ' Catch: only ' + (TR.acres ? TR.acres.toLocaleString() + ' of ' + TR.total.toLocaleString() + ' acres are' : Math.round(TR.frac * 100) + '% of the mountain is') + ' open right now, so most of that pow sits behind ropes.';
     else if (!TR.L.up.length) cav = ' Catch: nothing up high is spinning yet.';
   }
-  box.append(el('span','q', 'Call in sick ' + A.dow + '?'), el('span','a ' + A.level, ans), el('span','w', w + cav));
+  box.append(el('span','q', (wkend ? 'Worth it tomorrow (' : 'Call in sick tomorrow (') + A.dow + ')?'), el('span','a ' + A.level, ans), el('span','w', w + cav));
 }
 function scorecard() {
   const S = D.score, box = $('scorebox'); box.replaceChildren(); if (!S) { box.append(el('p','note',"Scorecard didn't load on this run.")); return; }
