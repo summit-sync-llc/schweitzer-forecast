@@ -60,6 +60,7 @@ jobs:
         run: |
           rm -f site/history.json site/logs.json
           touch site/.nojekyll
+          echo "ski.vexoapp.ai" > site/CNAME
           cd site
           git init -q -b gh-pages
           git config user.name "forecast-bot"
