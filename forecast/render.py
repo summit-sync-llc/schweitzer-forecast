@@ -297,12 +297,12 @@ const SAY = {
   couch: ["Nothing's open. You're fucked. Couch.", "Zero runs. Go buy a new beanie and cry.", "Mountain's closed. Netflix and wax your skis.", "Nada. Zip. Go shovel your driveway, at least that's snow."],
   ribbon: ["White ribbon of death. This sucks ass.", "One groomer and a thousand Jerrys. Pass.", "Lap the ribbon, eat a burrito, go home.", "It's a skating rink with a chairlift. Enjoy.", "Bring your knee pads and lower your expectations."],
   ribbonRain: ["White ribbon of death in the rain. You're fucked.", "One run and it's raining. Who hurt you?", "Wet groomer laps. Bring a trash bag poncho.", "Rain on the ribbon. Hard pass, dude."],
-  bed: ["Stay in bed. It sucks.", "Hit snooze. Hit it again.", "Your skis don't want to go either.", "Not worth the gas money. Go back to sleep.", "Today's a hard no. Make pancakes."],
-  wet: ["Wet, gross, sucks ass.", "Gore-Tex test day. You'll fail.", "Soggy as hell. Bring three pairs of gloves.", "Cascade concrete with a side of drizzle. Yum.", "Swamp skiing. Bring a snorkel."],
-  meh: ["Meh. A shitty ski day still beats work.", "Groomer cruising and hot cocoa. Fine.", "Edges sharp, ego low. Go anyway.", "Not great, not terrible. Get some vert in.", "Corduroy and chill. It'll do.", "Low bar, but it clears it. Barely."],
-  laps: ["Worth a few laps. Don't get your hopes up.", "Decent. Not life changing, but decent.", "Sneak out for a few hours. Nobody will notice.", "Some soft turns out there if you look.", "Solid B-minus day. Go earn the beer."],
-  good: ["Hell yeah. Get after it.", "Wax up, it's on.", "Pow turns are happening. Don't be late.", "Rope drop or regret it.", "This is the good shit. Send it."],
-  sick: ["Call in sick, you degenerate.", "Fake a cough. Grab your skis.", "Your boss will understand. Probably.", "Face shots incoming. Cancel everything.", "Tell work your grandma died. Again."],
+  bed: ["Snooze button day. Mash it.", "Even the chairlift operators are hungover.", "Go look at the lake from a warm couch.", "Stay in bed. It sucks.", "Hit snooze. Hit it again.", "Your skis don't want to go either.", "Not worth the gas money. Go back to sleep.", "Today's a hard no. Make pancakes."],
+  wet: ["You'll be wetter than a Lake Pend Oreille dock.", "Rain gear day. Leave the good gloves at home.", "Wet, gross, sucks ass.", "Gore-Tex test day. You'll fail.", "Soggy as hell. Bring three pairs of gloves.", "Cascade concrete with a side of drizzle. Yum.", "Swamp skiing. Bring a snorkel."],
+  meh: ["It's skiing. Shitty skiing is still skiing.", "Average as fuck. Bring a flask.", "Not epic. Not tragic. Just Tuesday energy.", "Meh. A shitty ski day still beats work.", "Groomer cruising and hot cocoa. Fine.", "Edges sharp, ego low. Go anyway.", "Not great, not terrible. Get some vert in.", "Corduroy and chill. It'll do.", "Low bar, but it clears it. Barely."],
+  laps: ["Not bad. Better than your inbox.", "Ski a few, eat a burger, call it a win.", "Worth a few laps. Don't get your hopes up.", "Decent. Not life changing, but decent.", "Sneak out for a few hours. Nobody will notice.", "Some soft turns out there if you look.", "Solid B-minus day. Go earn the beer."],
+  good: ["Wake up, it's game day.", "Good enough to fake a dentist appointment.", "Hell yeah. Get after it.", "Wax up, it's on.", "Pow turns are happening. Don't be late.", "Rope drop or regret it.", "This is the good shit. Send it."],
+  sick: ["Phone in a sick day, put on your goggles.", "Your PTO was made for this.", "Call in sick, you degenerate.", "Fake a cough. Grab your skis.", "Your boss will understand. Probably.", "Face shots incoming. Cancel everything.", "Tell work your grandma died. Again."],
   epic: ["Holy shit. Blower day. Sell the car.", "Snorkel day. Clear your calendar for a week.", "Bottomless. You will cry happy tears.", "Quit your job. This is the one.", "Legendary. Tell your grandkids about it."]
 };
 function sayIt(k, i) {
@@ -312,7 +312,7 @@ function sayIt(k, i) {
 // Bail-out spots for shit days (names from schweitzer.com's restaurant list). The Yurt (Rowdy Grouse) and Sky House
 // sit up the hill, so today they only show when an upper lift is actually running.
 const BARS = {
-  low: ["Go drink at Pucci's.", "Pucci's Pub. You know what to do.", "Bail to Taps Bar and lie about how good it was.", "Taps Bar, now. Beer beats skiing this.", "Powder Hound Pizza and a pitcher. Day saved.", "Two laps, then a stool at Pucci's."],
+  low: ["Go drink at Pucci's.", "Pucci's Pub. You know what to do.", "Bail to Taps Bar and lie about how good it was.", "Taps Bar, now. Beer beats skiing this.", "Powder Hound Pizza and a pitcher. Day saved.", "Two laps, then a stool at Pucci's.", "Go eat your feelings at Gourmandie.", "Taps Bar has beer and no ice. Do the math.", "Pizza at Powder Hound beats crust at Schweitzer.", "Pucci's, a burger, and pretend it was epic."],
   up: ["It's a Yurt day. Drink your feelings at the Rowdy Grouse.", "Yurt day. Beers at the Rowdy Grouse, maybe a lap after.", "Ride up for the view, drink at Sky House, ski down once."]
 };
 function barTip(i, salt) {
@@ -536,14 +536,14 @@ function ribbon(OR) {
 // Snow-feel lines for the forecast blocks: a pool per surface, rotated by date and block so neighbouring
 // blocks never read the same. n = amount string (e.g. 1.2″). Keep adding lines; never collapse a pool to one.
 const FEEL = {
-  groom: [() => 'Packed powder and chalk. Groomers rip, so lay some fucking trenches.',
+  groom: ["Cold, packed, and fast. Corduroy that holds an edge all day.", "Carve it up before the Spokane crowd shows up and scrapes it off.", "Fast cord, cold snow. Go put a bend in your skis.", "No pow, no problem. Cold groomers, go fast, scare a ski patroller.", "Packed and cold. Ski it like you stole it.",
     () => 'Corduroy day. Fresh cord at 9, hardpack by 11. Get there early or ski scraped-off moguls with the Jerrys.',
     () => 'Chalky and fast. Arc it, lean on it, pretend you\'re on the World Cup until a kid in a pizza wedge cuts you off.',
     () => 'Packed powder, edges bite. A pure carving day. Put the fat skis away, ya poser.',
     () => 'Dry, grippy groomers. Speed check optional. Ski patrol\'s radar gun is not.',
     () => 'Hardpack hero turns. Good day to work on your form instead of blaming the snow.',
     () => 'Groomers are buttery. The off-piste is a Kraft single of old tracks. Choose wisely.'],
-  hero: [n => 'Hero snow. ' + n + ' of fresh. Everybody skis like a damn pro today.',
+  hero: ["{n} of fresh on a soft base. Grippy, forgiving, and you'll brag about it at Pucci's.", "Hero conditions: {n} of fresh. Ski the stuff you usually sideslip.", "Soft and grippy with {n} of fresh. Even Jerry from Spokane is linking turns.", "Confidence snow. {n} of fresh. Go take the line you've been chickening out of.",
     n => n + ' of soft fresh on a good base. Even your buddy who "used to race" looks decent.',
     n => 'Recycled-pow vibes. ' + n + ' of fresh fills in the tracks. Low-tide powder, high-tide ego.',
     n => n + ' of new. Not a face shot, but it\'s ankle-tickle soft. Take it.',
@@ -590,12 +590,24 @@ const FEEL = {
     () => 'Flat light. Skiing inside a ping-pong ball. Trees give you contrast, if they\'re open.',
     () => 'Flat light, so you\'ll find every bump with your knees. Hug the tree line if it\'s open.',
     () => 'Vertigo special: white sky, white snow. Stick near trees or something with edges you can see.'],
+  blower: ["Holy shit. Blower pow, {d}{p} ({n}).", "{n} of cold smoke{p}. {d}. Cancel your therapist, this is cheaper.", "Blower. {d}{p}, {n}. Breathe through your teeth.", "This is why you moved to North Idaho. {n} of blower{p}, {d}.", "{d} cold smoke{p} ({n}). The Spokane crowd is still scraping their windshields. Go.", "Champagne pow. {n}{p}, {d}. Tell no one. Not your boss, not your buddy, nobody.", "Dumb deep and dumb light. {n}{p}, {d}.", "{n} of fluff{p}, {d}. You'll be coughing snow out of your lungs at lunch."],
+  creamy: ["Hell yes. Creamy pow, {d}{p} ({n}).", "{n} of buttery goodness{p}. {d}. You'll think about these turns at work for a week.", "Creamy, {d}{p} ({n}). Surfy, forgiving, stupid fun.", "Cream cheese pow. {n}{p}, {d}. Point 'em and grin.", "{d} and creamy{p} ({n}). Even your buddy who \"mostly snowboards now\" will look good.", "Prime Inland Northwest goods. {n} of creamy{p}, {d}.", "{n} of the good stuff{p}. {d}. Smooth as a lake morning."],
+  heavy: ["Heavy pow, {d}{p} ({n}). Mashed potatoes by afternoon.", "{n} of dense fresh{p}. {d}. Your quads will file a complaint by noon.", "Thick, {d}{p} ({n}). Ski it early before it turns to oatmeal.", "{n}{p}, {d}, and heavy as a wet golden retriever. Still pow, though.", "Heavy but honest. {n}{p}, {d}. Bring legs and Advil.", "Dense fresh, {d}{p} ({n}). Lean back and you're done."],
+  concrete: ["Cascade concrete, {d}{p} ({n}). Wet and grabby.", "{n} of wet cement{p}. {d}. Knee ligaments, say your goodbyes.", "Glue. {n}{p}, {d}. It stops you dead and laughs about it.", "It's snowing, technically. {n} of soggy cement{p}, {d}.", "Heart-attack snow. {n}{p}, {d}. Shovel it, don't ski it.", "{n} of wet sludge{p}, {d}. Your skis weigh 40 pounds after one turn."],
+  soft: ["Soft refresh, not a fucking dump. {n} of {q} snow{p}.", "{n} of {q} snow{p}. Enough to soften the groomers, not enough to brag about.", "A little love from the sky: {n}{p}, {q}. Not call-in-sick material.", "{n} of {q}{p}. Fun on the groomer edges, bony in the trees.", "Topped off with {n} of {q} snow{p}. Instagram will call it a powder day. Instagram lies.", "Refresh day. {n}{p}, {q}. Hunt the stashes, skip the tracked crap.", "{n} of {q}{p}. Like a fresh coat of paint on a beater car."],
+  reload: ["Overnight reload: {n} of {q} for first chair.", "{n} of {q} drops overnight. Set an alarm.", "The night shift delivers {n} of {q}. First chair or you're a loser.", "{n} of {q} overnight. Be in line before the coffee kicks in."],
+  boiler: ["Quiet night. Today's slop freezes into boilerplate by morning, so bring edges or bring excuses.", "Clear and cold overnight. Today's mush is tomorrow's ice rink.", "Overnight refreeze. First chair is going to sound like nails on a chalkboard.", "Everything locks up overnight. Sleep in and let it soften."],
+  tooHosed: ["Nothing's open. You're fucked. Wax your skis and sulk.", "Nothing's spinning. Go to Sandpoint and stare at the lake.", "Lifts are closed. Tune your skis and pretend."],
   quiet: [() => 'Quiet night.', () => 'Quiet night. Groomers get their beauty sleep.', () => 'Nothing falling overnight. Cats go to work.', () => 'Dry night. Same snow, fresh cord.']
 };
 function vary(k, x, a) {
   const P = FEEL[k], G = TL.filter(q => q.gday >= 0), i = Math.max(0, G.indexOf(x));
   const d0 = new Date(D.report[0].day + 'T12:00:00'), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 864e5);
-  return P[(doy * 3 + i) % P.length](a);
+  const f = P[(doy * 3 + i) % P.length];
+  if (typeof f === 'function') return f(a && a.n !== undefined && typeof a === 'object' ? a.n : a);
+  const v = typeof a === 'object' && a ? a : {n: a};
+  let t = f; for (const k in v) t = t.split('{' + k + '}').join(v[k]);
+  return t.replace(/(^|[.!?:] )([a-z])/g, (m, x, y) => x + y.toUpperCase()).replace(/^[a-z]/, c => c.toUpperCase());
 }
 function skier(x) {
   const b = x.b, out = [], night = x.k === 'ov';
@@ -609,10 +621,9 @@ function skier(x) {
   const T = lowOnly ? b.tv : b.ts, rainV = b.rv >= 0.02 && b.sv < 0.05, rainB = b.rb >= 0.02 && b.sb < 0.05;
   let feel;
   if (tot >= 6) {
-    feel = T <= 20 ? 'Holy shit. Blower pow' : T <= 27 ? 'Hell yes. Creamy pow' : T <= 31 ? 'Heavy pow, mashed potatoes by afternoon' : 'Cascade concrete, wet and grabby';
-    feel += ', ' + (tot >= 12 ? 'face-shot deep' : tot >= 8 ? 'boot-top' : 'shin-deep') + place + ' (' + sn(tot) + (now >= 0.3 && recent >= 0.3 ? ' storm total' : '') + ').';
+    feel = vary(T <= 20 ? 'blower' : T <= 27 ? 'creamy' : T <= 31 ? 'heavy' : 'concrete', x, {d: tot >= 12 ? 'face-shot deep' : tot >= 8 ? 'boot-top' : 'shin-deep', p: place, n: sn(tot) + (now >= 0.3 && recent >= 0.3 ? ' storm total' : '')});
   } else if (tot >= 3) {
-    feel = 'Soft refresh, not a fucking dump. ' + sn(tot) + ' of ' + (T <= 20 ? 'light, dry' : T <= 27 ? 'creamy' : T <= 31 ? 'dense' : 'wet, sticky') + ' snow' + place + '.' + (crust ? ' A crust lurks underneath, so stay light on your edges.' : '');
+    feel = vary('soft', x, {n: sn(tot), q: T <= 20 ? 'light, dry' : T <= 27 ? 'creamy' : T <= 31 ? 'dense' : 'wet, sticky', p: place}) + (crust ? ' A crust lurks underneath, so stay light on your edges.' : '');
   } else if (tot >= 0.3) {
     feel = vary(crust ? 'dust' : T <= 28 ? 'hero' : 'dense', x, sn(tot));
   } else if (b.tv > 34 || rainV) {
@@ -628,11 +639,11 @@ function skier(x) {
     else if (S(pv) >= 0.5 && T > pT + 3) feel += ' Upside-down storm: warming as it snows, dense on top of light. Grabby as hell.';
     else if (S(pv) >= 0.5 && T < pT - 3) feel += ' Right-side-up storm: cooling as it snows. The good stuff.'; }
   if (night) {
-    if (now >= 0.3) out.push((now >= 6 ? 'Fuck yes. ' : '') + 'Overnight reload: ' + sn(now) + (T <= 20 ? ' of blower' : T <= 27 ? ' of creamy fresh' : ' of dense snow') + ' for first chair.');
-    else out.push(back(4).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) && b.tv < 31 ? 'Quiet night. Today\'s slop freezes into boilerplate by morning, so bring edges or bring excuses.' : vary('quiet', x));
+    if (now >= 0.3) out.push((now >= 6 ? 'Fuck yes. ' : '') + vary('reload', x, {n: sn(now), q: T <= 20 ? 'blower' : T <= 27 ? 'creamy fresh' : 'dense snow'}));
+    else out.push(vary(back(4).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) && b.tv < 31 ? 'boiler' : 'quiet', x));
     return out.join(' ');
   }
-  if (today && (!L.ch.length || (OR && !OR.length))) return feel + " Nothing's open. You're fucked. Wax your skis and sulk.";
+  if (today && (!L.ch.length || (OR && !OR.length))) return feel + ' ' + vary('tooHosed', x);
   out.push(feel);
   if (few) { out.push((rainV ? "And it's about to piss on you. " : '') + ribbon(OR)); }
   else if (rainV) out.push(hosed ? "You're fucked. " + (L.ch.length === 1 ? 'One chair' : 'Only ' + L.ch.join(' and ')) + ", nothing up high, and you're about to get pissed on. Lap it early, then bail. " + barTip(x.gday, 2) : (/^Mank|Snow-cone|wet cement|Frappuccino/.test(feel) ? 'Rain at the village and below.' : 'Rain at the village and below. Mank down low.') + (today ? ' Stay up on ' + L.up.join(' and ') + '.' : ' Stay high, if the upper lifts are open.'));
