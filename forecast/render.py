@@ -111,6 +111,7 @@ tr.ovr td{color:var(--mut)}tr.mrow td{font-size:13px;color:var(--mut);background
 .btn{all:unset;cursor:pointer;font-size:14px;font-weight:600;color:var(--pow);padding:10px 0;min-height:24px}
 .mods{font-size:14px;color:var(--mut);margin:10px 0 0}
 .legend-h{font-size:12px;color:#9fbccb;margin:8px 0 0}
+.says .st{color:#fff;font-size:15px;line-height:1.45;margin:0 0 8px}.says .tr{color:#ffd27a;font-size:14px;margin:0 0 8px}.says .jo{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.says .jo span{background:#239a5b33;border:1px solid #239a5b;border-radius:999px;padding:4px 10px;font-size:13px;color:#dff5e8}.says details{font-size:13px;color:#cfe3ea}.says details p{white-space:pre-line;margin:6px 0 0}
 .now{margin-top:18px;background:#ffffff10;border:1px solid #ffffff1f;border-radius:14px;padding:14px 16px;color:#cfe3ea}
 .now .nh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}.now .nh h2{font-size:20px;margin:0;color:#fff;letter-spacing:.3px}.now .nh span{font-size:12px;color:#9fbccb;white-space:nowrap}.now td small{white-space:normal}.now tbody th{width:32%}
 .now table{width:100%;border-collapse:collapse;font-size:14px}.now th,.now td{padding:9px 0;border-top:1px solid #ffffff1a;text-align:left;font-weight:500;color:#cfe3ea;background:none}
@@ -196,6 +197,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:24px}
 <p class="legend-h">Score is the stoke meter for each day. Snow is the overnight plus day median up top. Bars show confidence.</p>
 <p class="alertbar" id="alertbar" hidden></p>
 <div class="now" id="now" hidden></div>
+<div class="now says" id="says" hidden></div>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -837,6 +839,33 @@ function nowStrip() {
   }
   box.replaceChildren(hd, t, nf, ...sp); box.hidden = false;
 }
+
+// Schweitzer's own written report: latest update up front, a ski-bum translation, runs it says just opened
+// (only if the lift feed agrees), and the full text behind a tap. Rebuilt with every feed pull.
+function says() {
+  const R = D.resort, box = $('says'); if (!R || !R.report) { box.hidden = true; return; }
+  const txt = R.report.replace(/\s+/g, ' ').trim();
+  const re = /((?:[A-Z][a-z]+day,? )?(?:\d{1,2}\/\d{1,2},? )?\d{1,2}(?::\d\d)?\s?[ap]\.?m\.? update:)/gi;
+  const parts = txt.split(re).filter(Boolean), ups = [];
+  for (let k = 0; k < parts.length; k++) { if (re.test(parts[k])) { re.lastIndex = 0; ups.push([parts[k].replace(/:$/, ''), (parts[k + 1] || '').trim()]); k++; } else { re.lastIndex = 0; if (!ups.length) ups.push(['', parts[k].trim()]); } }
+  const first = ups[0] || ['', txt], body = first[1].split(/Mountain Deals:/i)[0].trim();
+  const hd = el('div','nh'); hd.append(el('h2', null, 'Schweitzer says'), el('span', null, R.updated ? 'Updated ' + new Date(R.updated).toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit', timeZone:'America/Los_Angeles'}) + ' PT' : 'Resort report'));
+  const out = [hd], st = el('p','st'); if (first[0]) st.append(el('b', null, first[0].replace(/^./, c => c.toUpperCase()) + ': ')); st.append(body.length > 420 ? body.slice(0, 400).replace(/\s\S*$/, '') + '…' : body); out.push(st);
+  // Runs the report names as open, checked against the live trail list.
+  const base = n => n.replace(/\s*\((lower|middle|upper)\)$/i, ''), openN = [...new Set(R.trails.filter(t => t.status === 'open').map(t => base(t.name)))];
+  const named = /open/i.test(body) ? openN.filter(n => n.length > 3 && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\']/g, '.') + '\\b', 'i').test(body)) : [];
+  if (named.length) { const j = el('div','jo'); named.forEach(n => j.append(el('span', null, n + ' · open'))); out.push(j); }
+  const t = txt.toLowerCase(), tl = [];
+  if (/\b(hard|crunchy|firm|icy|refrozen|boilerplate)\b/.test(t)) tl.push("\"Crunchy\" means firm as shit. Sharpen your edges.");
+  if (/low.?tide|low snow|obstacle|rocks?\b|stumps?/.test(t)) tl.push("\"Low tide\" means rocks and stumps everywhere. Ski it like a rental.");
+  if (/wind.?buff/.test(t)) tl.push('Wind buff pockets are out there if you hunt the ridges.');
+  if (/graupel/.test(t)) tl.push('Graupel is Styrofoam pellets. Grippy when fresh, ball bearings later.');
+  if (/\brain\b/.test(t) && !/no rain/.test(t)) tl.push('They said rain. Plan your gloves accordingly.');
+  if (/\b(powder day|fresh snow|new snow|face shots?)\b/.test(t)) tl.push('They said powder. Trust, but verify.');
+  if (tl.length) out.push(el('p','tr', 'Translation: ' + tl.slice(0, 3).join(' ')));
+  const dt = el('details'); dt.append(el('summary', null, 'Full report' + (ups.length > 1 ? ' (' + ups.length + ' updates today)' : '')), el('p', null, txt)); out.push(dt);
+  box.replaceChildren(...out); box.hidden = false;
+}
 let smSel = 'total';
 function snowMaps() {
   const M = D.snowmaps || []; const sec = $('maps-sec'); if (!M.length) { sec.hidden = true; return; }
@@ -848,7 +877,7 @@ function snowMaps() {
     mk('total', 'Median'); models.forEach(m => mk(m.id, m.label)); }
   const cur = M.find(m => m.id === smSel) || M[0]; $('smimg').src = cur.file + '?v=' + encodeURIComponent(D.generated); $('smimg').alt = 'Snowfall map: ' + cur.label;
 }
-buildBoard(); lede(); render(); grid5(); jump(false); stoke(); sick(); scorecard(); snowMaps(); avy(); nws(); cams(); liftsSec(); nowStrip();
+buildBoard(); lede(); render(); grid5(); jump(false); stoke(); sick(); scorecard(); snowMaps(); avy(); nws(); cams(); liftsSec(); nowStrip(); says();
 setInterval(() => { const s = $('gscroll'), keep = s.scrollLeft; render(); grid5(); s.scrollLeft = keep; }, 5 * 60e3);
 }
 </script></body></html>'''
