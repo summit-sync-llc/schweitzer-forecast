@@ -112,6 +112,7 @@ tr.ovr td{color:var(--mut)}tr.mrow td{font-size:13px;color:var(--mut);background
 .mods{font-size:14px;color:var(--mut);margin:10px 0 0}
 .legend-h{font-size:12px;color:#9fbccb;margin:8px 0 0}
 .says .st{color:#fff;font-size:15px;line-height:1.45;margin:0 0 8px}.says .tr{color:#ffd27a;font-size:14px;margin:0 0 8px}.says .jo{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.says .jo span{background:#239a5b33;border:1px solid #239a5b;border-radius:999px;padding:4px 10px;font-size:13px;color:#dff5e8}.says details{font-size:13px;color:#cfe3ea}.says details p{white-space:pre-line;margin:6px 0 0}
+.sk-why{display:block;font-size:12px;color:#9fbccb;margin-top:6px;line-height:1.4}
 .now{margin-top:18px;background:#ffffff10;border:1px solid #ffffff1f;border-radius:14px;padding:14px 16px;color:#cfe3ea}
 .now .nh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}.now .nh h2{font-size:20px;margin:0;color:#fff;letter-spacing:.3px}.now .nh span{font-size:12px;color:#9fbccb;white-space:nowrap}.now td small{white-space:normal}.now tbody th{width:32%}
 .now table{width:100%;border-collapse:collapse;font-size:14px}.now th,.now td{padding:9px 0;border-top:1px solid #ffffff1a;text-align:left;font-weight:500;color:#cfe3ea;background:none}
@@ -190,7 +191,7 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:24px}
 <section class="band hero"><div class="fx" id="fx" aria-hidden="true"></div><div class="wrap">
 <h1>Schweitzer ski forecast</h1>
 <p class="sub" id="gen"></p>
-<div class="stoke" id="stoke"><div class="sk-n"><b id="skn"></b><span>/10</span></div><div class="sk-t"><span class="sk-l" id="skday">Stoke meter</span><strong id="skline"></strong><div class="sk-bar"><i id="skbar"></i></div></div></div>
+<div class="stoke" id="stoke"><div class="sk-n"><b id="skn"></b><span>/10</span></div><div class="sk-t"><span class="sk-l" id="skday">Stoke meter</span><strong id="skline"></strong><div class="sk-bar"><i id="skbar"></i></div><small class="sk-why" id="skwhy"></small></div></div>
 <div class="sick" id="sick" hidden></div>
 <p class="lede" id="lede"></p>
 <div class="board" id="board" role="group" aria-label="Pick a day"></div>
@@ -322,27 +323,78 @@ function barTip(i, salt) {
   const d0 = new Date(D.report[0].day + 'T12:00:00'), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 864e5);
   return P[(doy * 5 + i * 2 + (salt || 0)) % P.length];
 }
+
+// ---- Live inputs shared by every output (all recomputed from the latest feed pull) ----
+function reportInfo() {
+  const R = D.resort; if (!R || !R.report) return null;
+  const txt = R.report.replace(/\s+/g, ' ').trim();
+  const re = /((?:[A-Z][a-z]+day,? )?(?:\d{1,2}\/\d{1,2},? )?\d{1,2}(?::\d\d)?\s?[ap]\.?m\.? update:)/i;
+  const bits = txt.split(new RegExp(re.source, 'gi')), ups = [];
+  for (let k = 0; k < bits.length; k++) { const b = bits[k].trim(); if (!b) continue; if (re.test(b) && b.endsWith(':')) { ups.push([b.replace(/:$/, ''), (bits[k + 1] || '').trim()]); k++; } else if (!ups.length) ups.push(['', b]); }
+  const first = ups[0] || ['', txt], body = first[1].split(/Mountain Deals:/i)[0].trim(), main = txt.split(/Mountain Deals:/i)[0].toLowerCase();
+  const base = n => n.replace(/\s*\((lower|middle|upper)\)$/i, ''), openN = [...new Set(R.trails.filter(t => t.status === 'open').map(t => base(t.name)))];
+  const named = /open/i.test(body) ? openN.filter(n => n.length > 3 && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\']/g, '.') + '\\b', 'i').test(body)) : [];
+  return {txt, ups, first, body, named, firm: /\b(hard|crunchy|firm|icy|refrozen|boilerplate)\b/.test(main), lowtide: /low.?tide|low snow|obstacle|\brocks?\b|stumps?/.test(main),
+    buff: /wind.?buff/.test(main), graupel: /graupel/.test(main), rain: /\brain\b/.test(main) && !/no rain/.test(main), pow: /\b(powder day|fresh snow|new snow|face shots?)\b/.test(main)};
+}
+// Today's terrain picture. cap = the best score this much open terrain can support.
+function terrain() {
+  const R = D.resort; if (!R) return null;
+  const OR = openRuns(), L = liftsNow(), acres = +R.open_acres || 0, total = +R.total_acres || 0;
+  const frac = total ? acres / total : OR.length / Math.max(1, R.trails.length);
+  const groomed = OR.filter(t => t.groomed !== 'No').length, holds = R.lifts.filter(l => /hold/i.test(l.status || '')).map(l => l.name);
+  let cap = !OR.length ? 0 : OR.length <= 4 ? 2 : Math.round(3 + 7 * Math.sqrt(Math.min(1, frac / 0.7)));
+  return {OR, L, acres, total, frac, groomed, holds, cap, rep: reportInfo()};
+}
 function stokeScore(i) {
-  const r = D.report[i], isToday = i === 0 && D.resort, OR = isToday ? openRuns() : null, L = isToday ? liftsNow() : null;
-  const BL = [r.ov, ...['AM','Mid','PM'].map(k => r.blocks[k])].filter(Boolean);
-  const hosed = L && !L.up.length, snow = BL.reduce((a, b) => a + (hosed ? b.sv : b.ss), 0);
-  const rain = ['AM','Mid','PM'].some(k => r.blocks[k] && r.blocks[k].rv >= 0.03 && r.blocks[k].sv < 0.05), gust = Math.max(...BL.map(b => b.g || 0));
+  const r = D.report[i], isToday = i === 0 && !!D.resort, TR = D.resort ? terrain() : null, OR = isToday ? TR.OR : null, L = isToday ? TR.L : null;
+  const BL = [r.ov, ...['AM','Mid','PM'].map(k => r.blocks[k])].filter(Boolean), why2 = [];
+  const hosed = L && !L.up.length;
+  let snow = BL.reduce((a, b) => a + (hosed ? b.sv : b.ss), 0);
+  // Today: the resort's measured overnight snow beats the model's guess for the overnight block.
+  if (isToday && D.resort.snow && String(D.resort.updated || '').slice(0, 10) === r.day) {
+    const ob = parseFloat(((hosed ? D.resort.snow.village : D.resort.snow.summit) || {}).Last24HoursIn);
+    if (!isNaN(ob)) { snow = snow - (r.ov ? (hosed ? r.ov.sv : r.ov.ss) : 0) + ob; why2.push(ob + '″ measured overnight, ' + sn(snow) + ' all day'); }
+  }
+  const rain = ['AM','Mid','PM'].some(k => r.blocks[k] && r.blocks[k].rv >= 0.03 && r.blocks[k].sv < 0.05);
+  let gust = Math.max(...BL.map(b => b.g || 0));
+  if (isToday) { const og = ((D.resort.obs || {}).summit || {}).WindGustsMph; if (og != null && L.up.length) gust = Math.max(gust, +og); }
   const cold = BL.reduce((a, b) => a + b.ts, 0) / BL.length <= 24;
   let s = 1.5 + Math.min(snow, 14) * 0.6 + (snow >= 3 && cold ? 1 : 0) - (rain ? 2.5 : 0) - (gust >= 40 ? 1.5 : 0);
+  if (snow >= 0.3 && !why2.length) why2.unshift(sn(snow) + ' of snow'); if (rain) why2.push('rain'); if (gust >= 40) why2.push('gusts ' + f0(gust) + ' mph');
   let cap = 10, why = '';
   if (r.verdict === 'Skip') cap = 3;
-  if (OR) { const frac = OR.length / Math.max(1, D.resort.trails.length);
-    if (!OR.length) { cap = 0; why = 'couch'; } else if (OR.length <= 4) { cap = Math.min(cap, 2); why = 'ribbon'; } else if (frac < 0.3) cap = Math.min(cap, 5); }
+  if (TR) {
+    // Terrain moves the score both ways today; future days start from today's terrain with room to grow.
+    const tc = isToday ? TR.cap : Math.min(10, TR.cap + 2 + i);
+    cap = Math.min(cap, tc);
+    if (isToday) {
+      if (!OR.length) { cap = 0; why = 'couch'; } else if (OR.length <= 4) { cap = Math.min(cap, 2); why = 'ribbon'; }
+      if (L.up.length) { s += 0.5; why2.push(L.up.length + ' upper lift' + (L.up.length > 1 ? 's' : '') + ' spinning'); } else if (OR.length) { s -= 0.5; why2.push('nothing up high'); }
+      why2.push(OR.length + ' runs, ' + (TR.acres ? TR.acres.toLocaleString() + ' of ' + TR.total.toLocaleString() + ' acres' : Math.round(TR.frac * 100) + '% of the mountain'));
+      const rp = TR.rep;
+      if (rp && rp.named.length) { s += 0.5; why2.push('fresh terrain just opened'); }
+      if (rp && rp.firm && snow < 3) { s -= 0.5; why2.push('patrol says crunchy'); }
+      if (rp && rp.buff) s += 0.25;
+      if (OR.length && !TR.groomed && snow < 2) { s -= 0.5; why2.push('nothing groomed'); }
+      if (TR.holds.length) { s -= 0.5; why2.push(TR.holds.join(', ') + ' on hold'); }
+    }
+  }
+  const P = D.snowpack;
+  if (P && P.pct != null) { if (P.pct < 60) { s -= 0.5; if (isToday) why2.push('thin snowpack'); } else if (P.pct > 120) s += 0.5; }
   s = Math.max(OR && OR.length ? 1 : 0, Math.min(cap, Math.round(s)));
+  if (why === 'couch') why2.splice(0, why2.length, 'nothing open');
+  if (TR && isToday && cap < 10 && why !== 'couch' && why !== 'ribbon') why2.push('terrain caps today at ' + cap);
   const line = sayIt(why === 'couch' ? 'couch' : why === 'ribbon' ? (rain ? 'ribbonRain' : 'ribbon') :
     s <= 1 ? 'bed' : s <= 3 ? (rain ? 'wet' : 'meh') : s <= 5 ? 'laps' : s <= 7 ? 'good' : s <= 9 ? 'sick' : 'epic', i);
   const line2 = (s <= 3 && why !== 'couch') ? line + ' ' + barTip(i) : line;
-  return {s, line: line2, rain, snow, why};
+  return {s, line: line2, rain, snow, why, why2};
 }
 function stoke() {
   const r = D.report[sel], k = stokeScore(sel), s = k.s, line = k.line, snow = k.snow;
   $('skn').textContent = s; $('skline').textContent = line; $('skbar').style.width = (s * 10) + '%';
-  $('skday').textContent = 'Stoke meter · ' + (sel === 0 ? 'today' : r.label.split(' ')[0]) + (sel > 0 && D.resort ? ' (assumes terrain opens)' : '');
+  $('skday').textContent = 'Stoke meter · ' + (sel === 0 ? 'today' : r.label.split(' ')[0]) + (sel > 0 && D.resort ? ' (from today\'s open terrain, plus room to grow)' : '');
+  $('skwhy').textContent = k.why2 && k.why2.length ? 'Why: ' + k.why2.join(' · ') : '';
   // weather loop
   const fx = $('fx'); fx.replaceChildren(); fx.className = 'fx';
   const now = TL.find(x => x.gday === sel && x.end > Date.now()) || TL.find(x => x.gday === sel);
@@ -358,8 +410,14 @@ function sick() {
   const w = A.level === 'yes' ? `${A.n6} of ${A.n} models put 6″+ on the summit by ${A.dow} morning (median ${A.median}″). Fake the plague and send it.` :
     A.level === 'maybe' ? `Median ${A.median}″ up top by ${A.dow} morning, and only ${A.n6} of ${A.n} models say 6″+. Keep a fake cough in your back pocket.` :
     `Median ${A.median}″ up top through ${A.dow}. Go to work, nerd.`;
-  const OR = D.resort ? openRuns() : null;
-  box.append(el('span','q', 'Call in sick ' + A.dow + '?'), el('span','a ' + A.level, ans), el('span','w', w + (A.level !== 'no' && OR && OR.length <= 4 ? " Only matters if they open more than one groomer." : '')));
+  const TR = D.resort ? terrain() : null;
+  let cav = '';
+  if (A.level !== 'no' && TR) {
+    if (TR.OR.length <= 4) cav = ' Only matters if they open more than one groomer.';
+    else if (TR.frac < 0.25) cav = ' Catch: only ' + (TR.acres ? TR.acres.toLocaleString() + ' of ' + TR.total.toLocaleString() + ' acres are' : Math.round(TR.frac * 100) + '% of the mountain is') + ' open right now, so most of that pow sits behind ropes.';
+    else if (!TR.L.up.length) cav = ' Catch: nothing up high is spinning yet.';
+  }
+  box.append(el('span','q', 'Call in sick ' + A.dow + '?'), el('span','a ' + A.level, ans), el('span','w', w + cav));
 }
 function scorecard() {
   const S = D.score, box = $('scorebox'); box.replaceChildren(); if (!S) { box.append(el('p','note',"Scorecard didn't load on this run.")); return; }
@@ -376,6 +434,7 @@ function lede() {
   if (OR && OR.length && OR.length <= 4) s += 'One chair, ' + OR.length + ' runs' + (rainFlag ? ', and rain on snow below about ' + ((rainFlag.match(/about ([\d,]+) ft/) || [])[1] || '?') + ' ft' : '') + ". It sucks. ";
   else if (rainFlag) s += rainFlag.replace('Rain on snow', 'Rain on snow') + '. Gross. ';
   else if (k0.s >= 7) s += "Quit reading and go. ";
+  const RI = D.resort ? reportInfo() : null; if (RI && RI.named.length) s += 'Just opened: ' + RI.named.join(', ') + '. ';
   let bi = -1; for (let i = 1; i < sc.length; i++) if (bi < 0 || sc[i] > sc[bi]) bi = i;
   if (bi > 0) s += sc[bi] <= 3 ? "And nothing worth a damn all week. Best of a bad bunch: " + D.report[bi].label.split(' ')[0] + " (" + sc[bi] + "/10)." : "Next day worth a damn: " + D.report[bi].label.split(' ')[0] + " (" + sc[bi] + "/10, " + D.report[bi].conf.toLowerCase() + " confidence).";
   if (k0.s <= 3 && k0.why !== 'couch') s += ' Plan B: ' + barTip(0, 1);
@@ -391,15 +450,15 @@ const sTxt = (l) => !l ? 'status unknown' : l.status === 'scheduled' ? 'schedule
 const MAPZONE = {bowl:"bowl", lakeside:"outback", northridge:"outback", stella:"outback"};
 let mapSel = null;
 function drawMap(r) {
-  const rank = Object.fromEntries(r.zones.map((z, i) => [z.id, i]));
-  if (!hiZone || !rank.hasOwnProperty(hiZone)) hiZone = (r.zones.find(z => !zoneShut(z.id, r)) || r.zones[0]).id;
+  const ZR = zonesRanked(r), rank = Object.fromEntries(ZR.map((z, i) => [z.id, i]));
+  if (!hiZone || !rank.hasOwnProperty(hiZone)) hiZone = (ZR.find(z => !zoneShut(z.id, r)) || ZR[0]).id;
   if (!mapSel || mapLock !== hiZone) { mapSel = MAPZONE[hiZone]; mapLock = hiZone; }
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.m === mapSel));
   const box = $('map'), lcap = $('liftcap'); box.replaceChildren(lcap);
   const img = new Image(); img.src = 'map-' + mapSel + '.jpg'; img.alt = (mapSel === 'bowl' ? 'Schweitzer Bowl' : 'Outback Bowl') + ' trail map'; box.append(img);
   const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, 'svg');
   s.setAttribute('viewBox', '0 0 1920 1484'); s.setAttribute('preserveAspectRatio', 'none');
-  s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Zones ranked: ' + r.zones.map((z,i) => (i+1) + '. ' + ZN[z.id].name).join(', '));
+  s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Zones ranked: ' + ZR.map((z,i) => (i+1) + '. ' + ZN[z.id].name).join(', '));
   let h = '';
   for (const [id, pts] of Object.entries(ZPOLY[mapSel])) {
     const c = RC[rank[id]], d = 'M' + pts.map(p => p.join(' ')).join(' L') + ' Z';
@@ -424,9 +483,11 @@ function drawMap(r) {
     w.append(c, el('span', null, cmp(t.frm) + ' wind, loading ' + cmp(t.to) + ' slopes'));
   } else w.append(el('span', null, 'Light ridge winds'));
 }
-document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { const r = D.report[sel], zs = Object.keys(ZPOLY[t.dataset.m]); hiZone = r.zones.map(z => z.id).find(id => zs.includes(id)); mapSel = t.dataset.m; mapLock = hiZone; render(); }));
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { const r = D.report[sel], zs = Object.keys(ZPOLY[t.dataset.m]); hiZone = zonesRanked(r).map(z => z.id).find(id => zs.includes(id)); mapSel = t.dataset.m; mapLock = hiZone; render(); }));
 let mapLock = null;
 const ZCHAIRS = {bowl: ["Lakeview Triple", "Basin Express", "Great Escape Quad", "Sunnyside Double", "Creekside Express"], lakeside: ["Colburn Triple"], northridge: ["Idyle Our T-Bar", "Cedar Park Express"], stella: ["Stella Express"]};
+// Today, zones you can actually ski rank ahead of closed ones (closed zones keep their order behind them).
+function zonesRanked(r) { const z = r.zones.slice(); if (D.resort && D.report.indexOf(r) === 0) z.sort((a, b) => zoneShut(a.id, r) - zoneShut(b.id, r)); return z; }
 function zoneShut(id, r) { if (!D.resort || D.report.indexOf(r) !== 0) return false; return !(ZCHAIRS[id] || []).some(n => { const l = liftStatus(n); return l && (l.status === 'open' || l.status === 'scheduled'); }); }
 function zoneReport(r, rank) {
   const box = $('zrep'); box.replaceChildren(); const id = hiZone; if (!id) return;
@@ -843,27 +904,11 @@ function nowStrip() {
 // Schweitzer's own written report: latest update up front, a ski-bum translation, runs it says just opened
 // (only if the lift feed agrees), and the full text behind a tap. Rebuilt with every feed pull.
 function says() {
-  const R = D.resort, box = $('says'); if (!R || !R.report) { box.hidden = true; return; }
-  const txt = R.report.replace(/\s+/g, ' ').trim();
-  const re = /((?:[A-Z][a-z]+day,? )?(?:\d{1,2}\/\d{1,2},? )?\d{1,2}(?::\d\d)?\s?[ap]\.?m\.? update:)/gi;
-  const parts = txt.split(re).filter(Boolean), ups = [];
-  for (let k = 0; k < parts.length; k++) { if (re.test(parts[k])) { re.lastIndex = 0; ups.push([parts[k].replace(/:$/, ''), (parts[k + 1] || '').trim()]); k++; } else { re.lastIndex = 0; if (!ups.length) ups.push(['', parts[k].trim()]); } }
-  const first = ups[0] || ['', txt], body = first[1].split(/Mountain Deals:/i)[0].trim();
+  const R = D.resort, box = $('says'), I = reportInfo(); if (!I) { box.hidden = true; return; }
   const hd = el('div','nh'); hd.append(el('h2', null, 'Schweitzer says'), el('span', null, R.updated ? 'Updated ' + new Date(R.updated).toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit', timeZone:'America/Los_Angeles'}) + ' PT' : 'Resort report'));
-  const out = [hd], st = el('p','st'); if (first[0]) st.append(el('b', null, first[0].replace(/^./, c => c.toUpperCase()) + ': ')); st.append(body.length > 420 ? body.slice(0, 400).replace(/\s\S*$/, '') + '…' : body); out.push(st);
-  // Runs the report names as open, checked against the live trail list.
-  const base = n => n.replace(/\s*\((lower|middle|upper)\)$/i, ''), openN = [...new Set(R.trails.filter(t => t.status === 'open').map(t => base(t.name)))];
-  const named = /open/i.test(body) ? openN.filter(n => n.length > 3 && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\']/g, '.') + '\\b', 'i').test(body)) : [];
-  if (named.length) { const j = el('div','jo'); named.forEach(n => j.append(el('span', null, n + ' · open'))); out.push(j); }
-  const t = txt.toLowerCase(), tl = [];
-  if (/\b(hard|crunchy|firm|icy|refrozen|boilerplate)\b/.test(t)) tl.push("\"Crunchy\" means firm as shit. Sharpen your edges.");
-  if (/low.?tide|low snow|obstacle|rocks?\b|stumps?/.test(t)) tl.push("\"Low tide\" means rocks and stumps everywhere. Ski it like a rental.");
-  if (/wind.?buff/.test(t)) tl.push('Wind buff pockets are out there if you hunt the ridges.');
-  if (/graupel/.test(t)) tl.push('Graupel is Styrofoam pellets. Grippy when fresh, ball bearings later.');
-  if (/\brain\b/.test(t) && !/no rain/.test(t)) tl.push('They said rain. Plan your gloves accordingly.');
-  if (/\b(powder day|fresh snow|new snow|face shots?)\b/.test(t)) tl.push('They said powder. Trust, but verify.');
-  if (tl.length) out.push(el('p','tr', 'Translation: ' + tl.slice(0, 3).join(' ')));
-  const dt = el('details'); dt.append(el('summary', null, 'Full report' + (ups.length > 1 ? ' (' + ups.length + ' updates today)' : '')), el('p', null, txt)); out.push(dt);
+  const out = [hd], st = el('p','st'); if (I.first[0]) st.append(el('b', null, I.first[0].replace(/^./, c => c.toUpperCase()) + ': ')); st.append(I.body.length > 420 ? I.body.slice(0, 400).replace(/\s\S*$/, '') + '…' : I.body); out.push(st);
+  if (I.named.length) { const j = el('div','jo'); I.named.forEach(n => j.append(el('span', null, n + ' · open'))); out.push(j); }
+  const dt = el('details'); dt.append(el('summary', null, 'Full report' + (I.ups.length > 1 ? ' (' + I.ups.length + ' updates today)' : '')), el('p', null, I.txt)); out.push(dt);
   box.replaceChildren(...out); box.hidden = false;
 }
 let smSel = 'total';
