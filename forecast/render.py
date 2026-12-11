@@ -309,6 +309,17 @@ function sayIt(k, i) {
   const P = SAY[k], d0 = new Date(D.report[0].day + 'T12:00:00'), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 864e5);
   return P[(doy * 3 + i) % P.length];
 }
+// Bail-out spots for shit days (names from schweitzer.com's restaurant list). The Yurt (Rowdy Grouse) and Sky House
+// sit up the hill, so today they only show when an upper lift is actually running.
+const BARS = {
+  low: ["Go drink at Pucci's.", "Pucci's Pub. You know what to do.", "Bail to Taps Bar and lie about how good it was.", "Taps Bar, now. Beer beats skiing this.", "Powder Hound Pizza and a pitcher. Day saved.", "Two laps, then a stool at Pucci's."],
+  up: ["It's a Yurt day. Drink your feelings at the Rowdy Grouse.", "Yurt day. Beers at the Rowdy Grouse, maybe a lap after.", "Ride up for the view, drink at Sky House, ski down once."]
+};
+function barTip(i, salt) {
+  const L = i === 0 && D.resort ? liftsNow() : null, P = BARS.low.concat(!L || L.up.length ? BARS.up : []);
+  const d0 = new Date(D.report[0].day + 'T12:00:00'), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 864e5);
+  return P[(doy * 5 + i * 2 + (salt || 0)) % P.length];
+}
 function stokeScore(i) {
   const r = D.report[i], isToday = i === 0 && D.resort, OR = isToday ? openRuns() : null, L = isToday ? liftsNow() : null;
   const BL = [r.ov, ...['AM','Mid','PM'].map(k => r.blocks[k])].filter(Boolean);
@@ -323,7 +334,8 @@ function stokeScore(i) {
   s = Math.max(OR && OR.length ? 1 : 0, Math.min(cap, Math.round(s)));
   const line = sayIt(why === 'couch' ? 'couch' : why === 'ribbon' ? (rain ? 'ribbonRain' : 'ribbon') :
     s <= 1 ? 'bed' : s <= 3 ? (rain ? 'wet' : 'meh') : s <= 5 ? 'laps' : s <= 7 ? 'good' : s <= 9 ? 'sick' : 'epic', i);
-  return {s, line, rain, snow, why};
+  const line2 = (s <= 3 && why !== 'couch') ? line + ' ' + barTip(i) : line;
+  return {s, line: line2, rain, snow, why};
 }
 function stoke() {
   const r = D.report[sel], k = stokeScore(sel), s = k.s, line = k.line, snow = k.snow;
@@ -364,6 +376,7 @@ function lede() {
   else if (k0.s >= 7) s += "Quit reading and go. ";
   let bi = -1; for (let i = 1; i < sc.length; i++) if (bi < 0 || sc[i] > sc[bi]) bi = i;
   if (bi > 0) s += sc[bi] <= 3 ? "And nothing worth a damn all week. Best of a bad bunch: " + D.report[bi].label.split(' ')[0] + " (" + sc[bi] + "/10)." : "Next day worth a damn: " + D.report[bi].label.split(' ')[0] + " (" + sc[bi] + "/10, " + D.report[bi].conf.toLowerCase() + " confidence).";
+  if (k0.s <= 3 && k0.why !== 'couch') s += ' Plan B: ' + barTip(0, 1);
   $('lede').textContent = s;
 }
 
@@ -518,7 +531,7 @@ function ribbon(OR) {
   const g = OR.filter(t => t.groomed !== 'No').map(t => t.name), u = OR.filter(t => t.groomed === 'No').map(t => t.name);
   let s = "You're fucked. Have fun skiing the white ribbon of death (" + (g.length ? g.join(', ') : OR.map(t => t.name).join(', ')) + ').';
   if (g.length && u.length) s += ' The only other open runs are ungroomed: ' + u.join(', ') + '.';
-  return s;
+  return s + ' ' + barTip(0, 4);
 }
 function skier(x) {
   const b = x.b, out = [], night = x.k === 'ov';
@@ -558,7 +571,7 @@ function skier(x) {
   if (today && (!L.ch.length || (OR && !OR.length))) return feel + " Nothing's open. You're fucked. Wax your skis and sulk.";
   out.push(feel);
   if (few) { out.push((rainV ? "And it's about to piss on you. " : '') + ribbon(OR)); }
-  else if (rainV) out.push(hosed ? "You're fucked. " + (L.ch.length === 1 ? 'One chair' : 'Only ' + L.ch.join(' and ')) + ", nothing up high, and you're about to get pissed on. Lap it early, then hit the bar." : (feel.startsWith('Mank') ? 'Rain at the village and below.' : 'Rain at the village and below. Mank down low.') + (today ? ' Stay up on ' + L.up.join(' and ') + '.' : ' Stay high, if the upper lifts are open.'));
+  else if (rainV) out.push(hosed ? "You're fucked. " + (L.ch.length === 1 ? 'One chair' : 'Only ' + L.ch.join(' and ')) + ", nothing up high, and you're about to get pissed on. Lap it early, then bail. " + barTip(x.gday, 2) : (feel.startsWith('Mank') ? 'Rain at the village and below.' : 'Rain at the village and below. Mank down low.') + (today ? ' Stay up on ' + L.up.join(' and ') + '.' : ' Stay high, if the upper lifts are open.'));
   else if (rainB && !(today && !L.ch.includes('Stella Express'))) out.push('Rain at the Outback base. A soggy run-out.');
   else if (b.fz > 4700) out.push('Snow below about ' + (Math.round(b.fz / 100) * 100).toLocaleString() + ' ft turns heavy' + (hosed ? ", and nothing open gets you above it." : '.'));
   const day = D.report[x.gday];
@@ -573,6 +586,7 @@ function skier(x) {
   if (b.vt != null && b.vt < b.tv - 1) out.push(b.vlc >= 60 && b.cc < 60 ? "Inversion: town's socked in fog while you're in the sun. Gloat accordingly." : "Inversion: it's warmer up here than in town.");
   if (b.cc < 50 && b.tv >= 30 && tot < 1 && !rainV) out.push('Sun clock: E faces soften around 10, S by 12:30, W after 2. Chase it clockwise.');
   if (b.cc >= 85) out.push(today ? (OR.some(t => t.glades) ? "Flat light, so you can't see a thing. Hide in the trees." : "Flat light, so you can't see a thing. No trees open to hide in, so squint and pray you don't eat shit.") : "Flat light. Trees help, if they're open.");
+  if (x.k === 'PM' && tot < 3 && (rainV || crust || few || b.tv > 34) && !out.some(t => /Pucci|Taps|Yurt|Sky House|Powder Hound/.test(t))) out.push('Après early: ' + barTip(x.gday, 3));
   return out.join(' ');
 }
 function detail(x) {
