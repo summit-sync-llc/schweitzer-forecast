@@ -533,6 +533,70 @@ function ribbon(OR) {
   if (g.length && u.length) s += ' The only other open runs are ungroomed: ' + u.join(', ') + '.';
   return s + ' ' + barTip(0, 4);
 }
+// Snow-feel lines for the forecast blocks: a pool per surface, rotated by date and block so neighbouring
+// blocks never read the same. n = amount string (e.g. 1.2″). Keep adding lines; never collapse a pool to one.
+const FEEL = {
+  groom: [() => 'Packed powder and chalk. Groomers rip, so lay some fucking trenches.',
+    () => 'Corduroy day. Fresh cord at 9, hardpack by 11. Get there early or ski scraped-off moguls with the Jerrys.',
+    () => 'Chalky and fast. Arc it, lean on it, pretend you\'re on the World Cup until a kid in a pizza wedge cuts you off.',
+    () => 'Packed powder, edges bite. A pure carving day. Put the fat skis away, ya poser.',
+    () => 'Dry, grippy groomers. Speed check optional. Ski patrol\'s radar gun is not.',
+    () => 'Hardpack hero turns. Good day to work on your form instead of blaming the snow.',
+    () => 'Groomers are buttery. The off-piste is a Kraft single of old tracks. Choose wisely.'],
+  hero: [n => 'Hero snow. ' + n + ' of fresh. Everybody skis like a damn pro today.',
+    n => n + ' of soft fresh on a good base. Even your buddy who "used to race" looks decent.',
+    n => 'Recycled-pow vibes. ' + n + ' of fresh fills in the tracks. Low-tide powder, high-tide ego.',
+    n => n + ' of new. Not a face shot, but it\'s ankle-tickle soft. Take it.',
+    n => 'Freshies lite: ' + n + '. Enough to make the bumps forgiving and your knees grateful.',
+    n => n + ' of soft stuff on top of packed. Hit the bumps while they\'re still pillowy.',
+    n => 'Dust that skis bigger than it is. ' + n + ' over a soft base. Confidence-boosting turns all day.'],
+  dense: [n => n + ' of dense fresh. Soft but sticky.',
+    n => n + ' of heavy fresh. Skis like cake batter. Keep your weight centred or it\'ll grab your tips.',
+    n => n + ' of thick stuff. Fat skis and strong thighs. Tomorrow you\'ll feel every turn.',
+    n => n + ' of wet-ish fresh. Dial back the speed or it\'ll throw you over the bars.',
+    n => n + ' of sticky snow. Groomers are fine. Off-piste is a leg-burner.'],
+  dust: [n => 'Dust on crust. ' + n + ' of fresh over a refrozen layer. Looks great, skis like a cheese grater where it\'s tracked. Fall and it\'ll take your ass off.',
+    n => n + ' of fresh frosting on a frozen cake. First run is fun. Third run is ice-skating in a nightclub.',
+    n => 'Dust on crust: ' + n + ' over boilerplate. Every turn sounds like ripping Velcro. Sharpen your edges.',
+    n => 'Lipstick on a pig. ' + n + ' covering a rain crust. Stay on the groomers if you like your ACL.',
+    n => n + ' hiding a crust. Fine until it isn\'t. Ski it like a trust fall with a stranger.',
+    n => 'Pretty on top, mean underneath: ' + n + ' over ice. Like a dating profile.'],
+  mank: [h => h ? 'Mank. Warm, gray, and it sucks ass. Everything open is mashed potatoes turning to Slurpee.' : 'Mank. Warm and gray, so it\'s mashed potatoes up top and a Slurpee down low.',
+    h => 'Mank. Gray, warm, and heavy. You\'ll come home soaked from the inside out.',
+    h => 'Snow-cone season. Wet slop that grabs your skis and steals your joy.',
+    h => 'Warm and gray, so it skis like wet cement. Your quads will file a complaint.',
+    h => 'Mank: snow the texture of a Starbucks Frappuccino. Tastes worse.'],
+  corn: [() => "Corn cycle. Sleep in, the E–S faces aren't worth a damn until late morning.",
+    () => 'Spring-ish corn. Ice at 9, butter at noon, mashed potatoes by 3. Time your laps.',
+    () => 'Corn harvest. Wait for the sun to cook the E faces, then pounce before it turns to slush.',
+    () => 'Sun-softened corn on the sunny side. Bring sunscreen and a can of PBR for the lift line.'],
+  ice: [() => 'Firm and fast. The old rain crust is locked up like a hockey rink underneath, so sharpen your edges or eat shit.',
+    () => 'Boilerplate. If you can hear your edges, so can everyone in the lift line.',
+    () => 'Ice coast vibes in Idaho. Fresh tune or bust. Your hip pads need a workout too.',
+    () => 'Refrozen and bulletproof. Ski it like you owe it money: quiet, careful, and quick.',
+    () => 'Hard as a frozen Costco chicken. Stay on the groomed stuff, which is only mostly ice.'],
+  crustsoft: [() => 'Refrozen crust. It may soften a bit on sunny faces.',
+    () => 'Crusty early, maybe a little give by noon on the sunny side. Don\'t bet the farm.',
+    () => 'Breakable crust in the shade, corn-ish in the sun. Follow the light.'],
+  wind: [() => 'Wind buff and chalk on the ridges, packed powder on the groomers.',
+    () => 'Wind-buffed chalk up top. Fast, smooth, carvable, and someone\'s goggles are blowing off the chair.',
+    () => 'Wind did the grooming up high: chalky, fast and edgy. Lee pockets might hold a soft surprise.',
+    () => 'Sastrugi on the ridges, chalk in the lees. Pick your line, don\'t just point it.'],
+  firm: [() => 'Packed and firm.',
+    () => 'Firm and scraped. Groomers ski fine, everything else is a moguled mess of yesterday\'s regrets.',
+    () => 'Hardpack. Good day for laps, technique, and a long lunch.',
+    () => 'Firm, fast and a little scratchy. Edges sharp, expectations moderate.'],
+  flat: [() => "Flat light. Trees help, if they're open.",
+    () => 'Flat light. Skiing inside a ping-pong ball. Trees give you contrast, if they\'re open.',
+    () => 'Flat light, so you\'ll find every bump with your knees. Hug the tree line if it\'s open.',
+    () => 'Vertigo special: white sky, white snow. Stick near trees or something with edges you can see.'],
+  quiet: [() => 'Quiet night.', () => 'Quiet night. Groomers get their beauty sleep.', () => 'Nothing falling overnight. Cats go to work.', () => 'Dry night. Same snow, fresh cord.']
+};
+function vary(k, x, a) {
+  const P = FEEL[k], G = TL.filter(q => q.gday >= 0), i = Math.max(0, G.indexOf(x));
+  const d0 = new Date(D.report[0].day + 'T12:00:00'), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 864e5);
+  return P[(doy * 3 + i) % P.length](a);
+}
 function skier(x) {
   const b = x.b, out = [], night = x.k === 'ov';
   const G = TL.filter(q => q.gday >= 0), i = G.indexOf(x), back = (n) => G.slice(Math.max(0, i - n), Math.max(0, i));
@@ -550,14 +614,14 @@ function skier(x) {
   } else if (tot >= 3) {
     feel = 'Soft refresh, not a fucking dump. ' + sn(tot) + ' of ' + (T <= 20 ? 'light, dry' : T <= 27 ? 'creamy' : T <= 31 ? 'dense' : 'wet, sticky') + ' snow' + place + '.' + (crust ? ' A crust lurks underneath, so stay light on your edges.' : '');
   } else if (tot >= 0.3) {
-    feel = crust ? 'Dust on crust. ' + sn(tot) + ' of fresh over a refrozen layer. Looks great, skis like a cheese grater where it\'s tracked. Fall and it\'ll take your ass off.' : (T <= 28 ? 'Hero snow. ' + sn(tot) + ' of fresh. Everybody skis like a damn pro today.' : sn(tot) + ' of dense fresh. Soft but sticky.');
+    feel = vary(crust ? 'dust' : T <= 28 ? 'hero' : 'dense', x, sn(tot));
   } else if (b.tv > 34 || rainV) {
-    feel = b.cc >= 70 ? (hosed ? 'Mank. Warm, gray, and it sucks ass. Everything open is mashed potatoes turning to Slurpee.' : 'Mank. Warm and gray, so it\'s mashed potatoes up top and a Slurpee down low.') : "Corn cycle. Sleep in, the E–S faces aren't worth a damn until late morning.";
+    feel = b.cc >= 70 ? vary('mank', x, hosed) : vary('corn', x);
   } else if (crust) {
-    feel = b.tv < 28 ? 'Firm and fast. The old rain crust is locked up like a hockey rink underneath, so sharpen your edges or eat shit.' : 'Refrozen crust. It may soften a bit on sunny faces.';
+    feel = vary(b.tv < 28 ? 'ice' : 'crustsoft', x);
   } else if (windy && T <= 26 && !hosed) {
-    feel = 'Wind buff and chalk on the ridges, packed powder on the groomers.';
-  } else feel = T <= 26 ? 'Packed powder and chalk. Groomers rip, so lay some fucking trenches.' : 'Packed and firm.';
+    feel = vary('wind', x);
+  } else feel = vary(T <= 26 ? 'groom' : 'firm', x);
   if (tot >= 3 && !night) { const [pc, w] = dens(T); feel += ' Call it ~' + pc + '% water, ' + w + '.'; }
   if (now >= 0.5 && i > 0) { const pv = G[i - 1], pT = lowOnly ? pv.b.tv : pv.b.ts;
     if (crust && T < 32) feel += " Bond's shit: it's sitting on a rain crust, so it'll slide on anything steep.";
@@ -565,13 +629,13 @@ function skier(x) {
     else if (S(pv) >= 0.5 && T < pT - 3) feel += ' Right-side-up storm: cooling as it snows. The good stuff.'; }
   if (night) {
     if (now >= 0.3) out.push((now >= 6 ? 'Fuck yes. ' : '') + 'Overnight reload: ' + sn(now) + (T <= 20 ? ' of blower' : T <= 27 ? ' of creamy fresh' : ' of dense snow') + ' for first chair.');
-    else out.push(back(4).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) && b.tv < 31 ? 'Quiet night. Today\'s slop freezes into boilerplate by morning, so bring edges or bring excuses.' : 'Quiet night.');
+    else out.push(back(4).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) && b.tv < 31 ? 'Quiet night. Today\'s slop freezes into boilerplate by morning, so bring edges or bring excuses.' : vary('quiet', x));
     return out.join(' ');
   }
   if (today && (!L.ch.length || (OR && !OR.length))) return feel + " Nothing's open. You're fucked. Wax your skis and sulk.";
   out.push(feel);
   if (few) { out.push((rainV ? "And it's about to piss on you. " : '') + ribbon(OR)); }
-  else if (rainV) out.push(hosed ? "You're fucked. " + (L.ch.length === 1 ? 'One chair' : 'Only ' + L.ch.join(' and ')) + ", nothing up high, and you're about to get pissed on. Lap it early, then bail. " + barTip(x.gday, 2) : (feel.startsWith('Mank') ? 'Rain at the village and below.' : 'Rain at the village and below. Mank down low.') + (today ? ' Stay up on ' + L.up.join(' and ') + '.' : ' Stay high, if the upper lifts are open.'));
+  else if (rainV) out.push(hosed ? "You're fucked. " + (L.ch.length === 1 ? 'One chair' : 'Only ' + L.ch.join(' and ')) + ", nothing up high, and you're about to get pissed on. Lap it early, then bail. " + barTip(x.gday, 2) : (/^Mank|Snow-cone|wet cement|Frappuccino/.test(feel) ? 'Rain at the village and below.' : 'Rain at the village and below. Mank down low.') + (today ? ' Stay up on ' + L.up.join(' and ') + '.' : ' Stay high, if the upper lifts are open.'));
   else if (rainB && !(today && !L.ch.includes('Stella Express'))) out.push('Rain at the Outback base. A soggy run-out.');
   else if (b.fz > 4700) out.push('Snow below about ' + (Math.round(b.fz / 100) * 100).toLocaleString() + ' ft turns heavy' + (hosed ? ", and nothing open gets you above it." : '.'));
   const day = D.report[x.gday];
@@ -585,7 +649,7 @@ function skier(x) {
   else if (b.g >= 28 && tr && tr.mag >= 60 && !hosed) out.push('Ridge wind is scouring the ' + cmp(tr.frm) + ' faces and loading pockets on the ' + cmp(tr.to) + '-facing lees.');
   if (b.vt != null && b.vt < b.tv - 1) out.push(b.vlc >= 60 && b.cc < 60 ? "Inversion: town's socked in fog while you're in the sun. Gloat accordingly." : "Inversion: it's warmer up here than in town.");
   if (b.cc < 50 && b.tv >= 30 && tot < 1 && !rainV) out.push('Sun clock: E faces soften around 10, S by 12:30, W after 2. Chase it clockwise.');
-  if (b.cc >= 85) out.push(today ? (OR.some(t => t.glades) ? "Flat light, so you can't see a thing. Hide in the trees." : "Flat light, so you can't see a thing. No trees open to hide in, so squint and pray you don't eat shit.") : "Flat light. Trees help, if they're open.");
+  if (b.cc >= 85) out.push(today ? (OR.some(t => t.glades) ? "Flat light, so you can't see a thing. Hide in the trees." : "Flat light, so you can't see a thing. No trees open to hide in, so squint and pray you don't eat shit.") : vary('flat', x));
   if (x.k === 'PM' && tot < 3 && (rainV || crust || few || b.tv > 34) && !out.some(t => /Pucci|Taps|Yurt|Sky House|Powder Hound/.test(t))) out.push('Après early: ' + barTip(x.gday, 3));
   return out.join(' ');
 }
