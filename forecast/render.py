@@ -200,14 +200,15 @@ body{background:#000;font-family:Manrope,system-ui,sans-serif;letter-spacing:-.0
 h1{font-weight:900;font-size:clamp(40px,7vw,68px);letter-spacing:.5px;text-transform:uppercase;line-height:.92}
 h1,h2,h3{color:#fff}h2,h3{text-transform:uppercase;letter-spacing:.6px}
 .sub,.sk-l{color:#8b8b99}.sk-l{text-transform:uppercase;letter-spacing:1.4px;font-size:11px;font-weight:700}
-.sk-n b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:900}
+.sk-n b{color:var(--c,#fff);font-weight:900;text-shadow:0 0 28px color-mix(in srgb,var(--c,#fff) 45%,transparent)}
+.stoke.epic .sk-n b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
 .sk-n span{color:#55556a}.sk-t strong{font-weight:800;letter-spacing:.2px}
-.sk-bar{background:#1a1a24;height:6px}.sk-bar i{background:var(--grad);background-size:auto}
+.sk-bar{background:#1a1a24;height:6px}.sk-bar i{background:var(--c);background-size:auto;box-shadow:0 0 12px var(--c)}.stoke.epic .sk-bar i{background:var(--grad)}
 .sk-why{color:#77778a}
 .sick,.now,.alertbar{background:#0b0b10;border:1px solid #1d1d27}
 .sick .a.no{background:#262633}.sick .a.maybe{background:#b45309}.sick .a.yes{background:var(--grad)}
 .lede{color:#d6d6de}
-.tile{background:#0b0b10;border:1px solid #1d1d27;color:#f4f4f7;filter:none;box-shadow:inset 0 3px 0 var(--c,#333);transition:transform .15s,border-color .15s}
+.tile{background:linear-gradient(180deg,color-mix(in srgb,var(--c,#333) 16%,#0b0b10),#0b0b10 70%);border:1px solid color-mix(in srgb,var(--c,#333) 30%,#1d1d27);color:#f4f4f7;filter:none;box-shadow:inset 0 3px 0 var(--c,#333);transition:transform .15s,border-color .15s}
 .tile:hover{border-color:#34344a;transform:translateY(-2px)}
 .tile[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 3px 0 var(--c),0 0 0 1px var(--c),0 10px 30px -10px var(--c)}
 .tile .tg{color:var(--c)}.tile .tw{color:var(--c)}.tile .dd{color:#8b8b99;opacity:1}.tile .tc i{background:#2a2a36}.tile .tc i.on{background:#f4f4f7}
@@ -234,7 +235,7 @@ details>summary{cursor:pointer}
 <div class="sick" id="sick" hidden></div>
 <p class="lede" id="lede"></p>
 <div class="board" id="board" role="group" aria-label="Pick a day"></div>
-<p class="legend-h">Score is the stoke meter for each day. Snow is the overnight plus day median up top. Bars show confidence.</p>
+<p class="legend-h">Score is the stoke meter for each day. Snow is the overnight plus day median up top. Bars show confidence. Color runs red (sucks) to orange, gold, teal, violet, and pink (holy shit).</p>
 <p class="alertbar" id="alertbar" hidden></p>
 <div class="now" id="now" hidden></div>
 <div class="now says" id="says" hidden></div>
@@ -432,6 +433,7 @@ function stokeScore(i) {
 function stoke() {
   const r = D.report[sel], k = stokeScore(sel), s = k.s, line = k.line, snow = k.snow;
   $('skn').textContent = s; $('skline').textContent = line; $('skbar').style.width = (s * 10) + '%';
+  const st = $('stoke'); st.style.setProperty('--c', GC(s)); st.classList.toggle('epic', s >= 8);
   $('skday').textContent = 'Stoke meter · ' + (sel === 0 ? 'today' : r.label.split(' ')[0]) + (sel > 0 && D.resort ? ' (from today\'s open terrain, plus room to grow)' : '');
   $('skwhy').textContent = k.why2 && k.why2.length ? 'Why: ' + k.why2.join(' · ') : '';
   // weather loop
