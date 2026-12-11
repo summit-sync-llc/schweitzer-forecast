@@ -20,7 +20,7 @@ Regional snow maps rebuild every 6 hours (cached between runs) to stay well insi
 1. Repo Settings > Pages: Source = Deploy from a branch, `gh-pages` / root (only if GitHub didn't turn it on by itself).
 2. GitHub account Settings > Pages > **Verify** `vexoapp.ai` (adds one TXT record). This blocks anyone else from claiming your subdomains on GitHub.
 3. DNS for vexoapp.ai: add **one** record, `CNAME ski -> summit-sync-llc.github.io`. Nothing else changes.
-4. Repo Settings > Pages > Custom domain: `ski.vexoapp.ai`, then tick **Enforce HTTPS** once the cert issues.
+4. Custom domain comes from the `CNAME` file the workflow writes into gh-pages. Tick **Enforce HTTPS** in repo Settings > Pages if GitHub hasn't already.
 
 The lift/grooming feed key defaults to the one schweitzer.com publishes in its own page. If the resort rotates it, add a
 `MTNPOWDER_KEY` Actions secret with the new value.
