@@ -187,8 +187,13 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:24px}
 @media(max-width:600px){.board{gap:5px}.tile{padding:10px 7px 9px;min-height:118px}.tile .tg{font-size:24px}.tile .tw{font-size:13px}.tile .dn{font-size:17px}.tile .dd{font-size:11px}.tile .ts{font-size:13px}.tile .tc i{width:9px}table{font-size:13px}th,td{padding:6px 5px}.zwhy{padding-left:14px}}
 @media (prefers-reduced-motion:reduce){.tile,.zone{transition:none}}
 .spk{margin:.6rem 0 0;font-size:.9rem;line-height:1.4}.spk small{display:block;opacity:.7;font-size:.78rem;margin-top:.15rem}
+.sponsor{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;padding:6px 12px 6px 10px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff2a;color:#e6f2f6;text-decoration:none;font:600 13px Inter,sans-serif;transition:background .15s}
+.sponsor:hover{background:#ffffff26}.sponsor .sp-l{opacity:.75;font-weight:500}.sponsor img{height:20px;width:auto;display:block}
+.sponsor img + .sp-w{display:none}.sponsor .sp-w{font:800 16px "Barlow Condensed",sans-serif;letter-spacing:1px;color:#fff}
 </style></head><body>
 <section class="band hero"><div class="fx" id="fx" aria-hidden="true"></div><div class="wrap">
+<a class="sponsor" href="https://vexoapp.ai/?utm_source=ski-forecast&utm_medium=sponsor&utm_campaign=schweitzer" target="_blank" rel="sponsored noopener">
+  <span class="sp-l">Sponsored by</span><img src="vexo-logo.png" alt="VEXO" onerror="this.remove()"><b class="sp-w">VEXO</b></a>
 <h1>Schweitzer ski forecast</h1>
 <p class="sub" id="gen"></p>
 <div class="stoke" id="stoke"><div class="sk-n"><b id="skn"></b><span>/10</span></div><div class="sk-t"><span class="sk-l" id="skday">Stoke meter</span><strong id="skline"></strong><div class="sk-bar"><i id="skbar"></i></div><small class="sk-why" id="skwhy"></small></div></div>
