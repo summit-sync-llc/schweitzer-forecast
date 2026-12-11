@@ -6,6 +6,9 @@ import json, statistics as st, time, urllib.request, datetime, os, re, sys, math
 OUT = os.environ.get("OUT_DIR") or os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 UA = {"User-Agent": "ski-forecast-client"}
+# Lift/grooming feed key that schweitzer.com publishes in its own mountain-report page (Ryan approved using it 2026-12-10).
+# Override with the MTNPOWDER_KEY secret if the resort rotates it.
+PUBLIC_FEED_KEY = "KfmBnMqN4SP3Y4A3Qfy0achT8VGoWOfQtyRm7jwgQFE"
 # Base = Outback Inn (3,960 ft), village (4,700 ft), summit = Lakeview top (6,389 ft). Located from Open-Meteo elevation data and the resort trail map.
 PTS = {"base": (48.3976, -116.6084, 1207), "village": (48.3676, -116.6230, 1433), "summit": (48.3796, -116.6327, 1947)}
 MODELS = [("ecmwf_ifs025", "EC"), ("gfs_global", "GFS"), ("ncep_hrrr_conus", "HRRR"), ("gem_seamless", "GEM"), ("icon_seamless", "ICON")]
@@ -243,7 +246,7 @@ ZONE_RUNS = {
  "stella": ["Stella's Run", "Cathedral Aisle", "West Cathedral", "Kathy's Yard Sale", "Glade-iator", "G-3 (upper)", "G-3 (lower)", "Phineas' Forest", "Phineas' Runout", "No Joke", "No Joke Runout", "Revenge", "Timber Cruiser", "SARS Spur", "Spring Board", "Short Cut", "Vagabond"]}
 resort = None
 try:
-    f = get("https://mtnpowder.com/feed/v3.json?bearer_token=" + os.environ.get("MTNPOWDER_KEY", "") + "&resortId%5B%5D=168")["Resorts"][0]
+    f = get("https://mtnpowder.com/feed/v3.json?bearer_token=" + (os.environ.get("MTNPOWDER_KEY") or PUBLIC_FEED_KEY) + "&resortId%5B%5D=168")["Resorts"][0]
     sr, cc = f.get("SnowReport", {}), f.get("CurrentConditions", {})
     clean = lambda x: None if x in (None, "--", "") else x
     def zone_of(area, name):

@@ -1,6 +1,6 @@
 # Schweitzer ski forecast: hosted site
 
-Static site for `ski.vexoapp.ai`. A GitHub Actions job rebuilds it every 30 minutes and publishes it to GitHub Pages.
+Static site for `ski.vexoapp.ai`. A GitHub Actions job rebuilds it every 30 minutes and publishes it to the `gh-pages` branch, which GitHub Pages serves.
 It is fully separate from the VEXO app: no shared code, no shared hosting, no access to the Netlify account.
 
 ```
@@ -15,16 +15,15 @@ state/      history.json (model scorecard), logs.json (lift/grooming log); the j
 
 Regional snow maps rebuild every 6 hours (cached between runs) to stay well inside Open-Meteo's free daily limit.
 
-## One-time setup (Ryan)
+## One-time setup
 
-1. Create a **public** GitHub repo (e.g. `schweitzer-forecast`) and push this folder to `main`.
-   Public = free unlimited Actions minutes and free Pages. Private Pages needs a paid GitHub plan.
-2. Repo Settings > Secrets and variables > Actions: add `MTNPOWDER_KEY` (the lift/grooming feed key).
-3. Repo Settings > Pages > Source: **GitHub Actions**.
-4. Run the workflow once (Actions tab > Build and deploy forecast > Run workflow). Check `https://<user>.github.io/schweitzer-forecast/`.
-5. GitHub account Settings > Pages > **Verify** `vexoapp.ai` (adds one TXT record). This blocks anyone else from claiming your subdomains on GitHub.
-6. DNS for vexoapp.ai (wherever it lives, possibly Netlify DNS): add **one** record, `CNAME ski -> <user>.github.io`. Nothing else changes.
-7. Repo Settings > Pages > Custom domain: `ski.vexoapp.ai`, then tick **Enforce HTTPS** once the cert issues (can take up to an hour).
+1. Repo Settings > Pages: Source = Deploy from a branch, `gh-pages` / root (only if GitHub didn't turn it on by itself).
+2. GitHub account Settings > Pages > **Verify** `vexoapp.ai` (adds one TXT record). This blocks anyone else from claiming your subdomains on GitHub.
+3. DNS for vexoapp.ai: add **one** record, `CNAME ski -> summit-sync-llc.github.io`. Nothing else changes.
+4. Repo Settings > Pages > Custom domain: `ski.vexoapp.ai`, then tick **Enforce HTTPS** once the cert issues.
+
+The lift/grooming feed key defaults to the one schweitzer.com publishes in its own page. If the resort rotates it, add a
+`MTNPOWDER_KEY` Actions secret with the new value.
 
 ## Rollback
 

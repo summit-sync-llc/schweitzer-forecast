@@ -7,9 +7,7 @@ on:
     branches: [main]
     paths: ["forecast/**", "static/**", ".github/workflows/**"]
 permissions:
-  contents: write   # commit scorecard/log state back
-  pages: write
-  id-token: write
+  contents: write   # commit scorecard/log state back and publish the gh-pages branch
 concurrency:
   group: forecast
   cancel-in-progress: false
@@ -17,9 +15,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -55,14 +50,19 @@ jobs:
           git config user.name "forecast-bot"
           git config user.email "forecast-bot@users.noreply.github.com"
           git add state/
-          git diff --cached --quiet || (git commit -m "Update forecast state [skip ci]" && git push)
+          git diff --cached --quiet || (git commit -m "Update forecast state [skip ci]" && git pull -q --rebase && git push)
       - if: steps.maps.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: mapcache
           key: ${{ steps.bucket.outputs.key }}
-      - run: rm -f site/history.json site/logs.json
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: site }
-      - id: deploy
-        uses: actions/deploy-pages@v4
+      - name: Publish to gh-pages branch (one commit, history replaced each run)
+        run: |
+          rm -f site/history.json site/logs.json
+          touch site/.nojekyll
+          cd site
+          git init -q -b gh-pages
+          git config user.name "forecast-bot"
+          git config user.email "forecast-bot@users.noreply.github.com"
+          git add -A && git commit -qm "Forecast $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
