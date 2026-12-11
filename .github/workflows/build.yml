@@ -1,0 +1,68 @@
+name: Build and deploy forecast
+on:
+  schedule:
+    - cron: "7,37 * * * *"   # every 30 min (GitHub may start these a few minutes late)
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["forecast/**", "static/**", ".github/workflows/**"]
+permissions:
+  contents: write   # commit scorecard/log state back
+  pages: write
+  id-token: write
+concurrency:
+  group: forecast
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      # Regional snow maps are heavy on Open-Meteo, and the models only update ~4x a day: rebuild them every 6 hours.
+      - id: bucket
+        run: echo "key=maps-$(date -u +%Y%m%d)-$(( $(date -u +%H) / 6 ))" >> "$GITHUB_OUTPUT"
+      - id: maps
+        uses: actions/cache/restore@v4
+        with:
+          path: mapcache
+          key: ${{ steps.bucket.outputs.key }}
+          restore-keys: maps-
+      - name: Stage site folder
+        run: |
+          mkdir -p site mapcache
+          cp static/* site/
+          cp state/*.json site/
+          cp mapcache/* site/ 2>/dev/null || true
+      - name: Build forecast
+        env:
+          OUT_DIR: ${{ github.workspace }}/site
+          MTNPOWDER_KEY: ${{ secrets.MTNPOWDER_KEY }}
+          SKIP_MAPS: ${{ steps.maps.outputs.cache-hit == 'true' && '1' || '' }}
+        run: |
+          python forecast/build.py
+          python forecast/site_patch.py
+      - name: Save state and maps
+        run: |
+          cp site/history.json site/logs.json state/
+          cp site/snow-*.png site/snowmaps.json mapcache/ 2>/dev/null || true
+          git config user.name "forecast-bot"
+          git config user.email "forecast-bot@users.noreply.github.com"
+          git add state/
+          git diff --cached --quiet || (git commit -m "Update forecast state [skip ci]" && git push)
+      - if: steps.maps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: mapcache
+          key: ${{ steps.bucket.outputs.key }}
+      - run: rm -f site/history.json site/logs.json
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v4

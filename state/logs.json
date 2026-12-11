@@ -1,0 +1,32 @@
+{
+ "groom": {
+  "2026-12-11": [
+   "Basin Trail",
+   "Cat Track to Village",
+   "Down the Hatch",
+   "Gypsy",
+   "Midway",
+   "The Great Divide"
+  ]
+ },
+ "lifts": {
+  "2026-12-10": {
+   "gust": 36,
+   "status": {
+    "Basin Express": "scheduled",
+    "Creekside Express": "closed",
+    "Great Escape Quad": "open",
+    "Lakeview Triple": "closed",
+    "Musical Carpet": "scheduled",
+    "Sunnyside Double": "closed",
+    "Cedar Park Express": "closed",
+    "Colburn Triple": "closed",
+    "Idyle Our T-Bar": "closed",
+    "Stella Express": "closed"
+   }
+  }
+ },
+ "obs": {
+  "2026-12-10": 2.0
+ }
+}

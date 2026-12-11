@@ -1,0 +1,765 @@
+import json, os
+def write(out, data):
+    js = json.dumps(data, default=str).replace("</", "<\\/")
+    page = TEMPLATE.replace("__DATA__", js)
+    open(os.path.join(out, "index.html"), "w").write(page)
+    r = data["report"]
+    sn = lambda x: "0" if x < 0.05 else f"{x:.1f}"
+    zn = {z["id"]: z["name"] for z in data["zones"]}
+    lines = [f"Schweitzer, {data['generated_label']}"]
+    for d in r:
+        lines.append(f"{d['dow']}: {d['verdict']} ({d['conf']}), {sn(d['tmed'])}\" model median, " + ("no standout zone" if d.get("tie") else f"best bet {zn[d['zones'][0]['id']]}") + (f" ⚠️ {'; '.join(d['flags'])}" if d['flags'] else ""))
+    if data.get("avy"):
+        dz = data["avy"]["danger"].get("current", {})
+        lines.append(f"IPAC Selkirks today: {dz.get('upper','?')} upper / {dz.get('middle','?')} middle / {dz.get('lower','?')} lower")
+    R = data.get("resort")
+    if R:
+        run = [l["name"] for l in R["lifts"] if l["status"] in ("open", "scheduled")]
+        gr = [t["name"] for t in R["trails"] if t["groomed"] != "No"]
+        lines.append(f"Lifts running: {', '.join(run) or 'none'}. Groomed: {', '.join(gr) or 'none listed'}.")
+    if data["errors"]: lines.append("Sources that failed: " + ", ".join(data["errors"]))
+    open(os.path.join(out, "summary.md"), "w").write("\n".join(lines) + "\n")
+
+TEMPLATE = r'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schweitzer ski forecast</title>
+<meta name="claude:search" content="An interactive daily ski playbook for Schweitzer Mountain in Idaho. It compares five weather models with the National Weather Service, ranks which parts of the mountain will ski best from new snow and wind loading, shows the Idaho Panhandle Avalanche Center danger and problems, and gives a game plan for each day. Looks like a resort snow-report board with a mountain map.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a local ripper's morning briefing, terse, confident, honest about doubt
+   IDEA: the patrol shack whiteboard: verdict board, mountain sketch with wind arrows, avalanche rose
+   PICTURE: top-down mountain map, zones lit by how well they'll ski, wind arrow across the ridge
+   COLOUR and TYPE: Pend Oreille lake blue, snow white, verdict colours; Barlow Condensed signage + Inter
+   LAYOUT: board, then plan beside map, then blocks table, avalanche, NWS */
+:root{color-scheme:light dark;--bg:light-dark(#f3f7f9,#0a1b23);--ink:light-dark(#0d2430,#e8f1f5);--mut:light-dark(#4d6672,#9db3bf);--card:light-dark(#fff,#102834);--line:light-dark(#d6e2e8,#21404f);--lake:#0f3d4c;--pow:#0ea5e9;--good:#239a5b;--firm:#6f7f89;--skip:#d23f47;--acc:#ff8a4c;--warm:light-dark(#c2410c,#fb923c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,52px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--lake);color:#eef6f9;position:relative;overflow:hidden}.hero .wrap{position:relative;z-index:1}
+.fx{position:absolute;inset:0;pointer-events:none;z-index:0}.fx i{position:absolute;top:-10px;display:block;border-radius:50%;background:#fff;opacity:.7;animation:fall linear infinite}
+.fx.rain i{width:1.5px!important;height:16px!important;border-radius:1px;background:#bcd6e2;opacity:.45;animation-name:rain}
+@keyframes fall{to{transform:translate(30px,560px)}}@keyframes rain{to{transform:translate(-40px,560px)}}
+@media (prefers-reduced-motion:reduce){.fx{display:none}}
+.stoke{display:flex;align-items:center;gap:16px;margin:14px 0 6px}.sk-n{display:flex;align-items:baseline;font-family:"Barlow Condensed",sans-serif;font-weight:800;line-height:.85}
+.sk-n b{font-size:clamp(76px,16vw,120px);color:#fff}.sk-n span{font-size:28px;color:#9fbccb;margin-left:2px}
+.sk-t{display:grid;gap:4px;flex:1;min-width:0}.sk-l{font-size:12px;color:#9fbccb;font-weight:600;letter-spacing:.3px}.sk-t strong{font:700 clamp(24px,5vw,34px)/1.05 "Barlow Condensed",sans-serif;color:#fff;text-wrap:balance}
+.sk-bar{height:8px;border-radius:4px;background:#ffffff1f;overflow:hidden;max-width:320px}.sk-bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#d23f47,#ff8a4c 35%,#ffd166 55%,#4ade80 75%,#38bdf8);background-size:320px 100%}
+.sick{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 14px;padding:10px 14px;border-radius:12px;background:#ffffff12;border:1px solid #ffffff22}
+.sick .q{font-size:13px;color:#cfe3ea}.sick .a{font:800 26px/1 "Barlow Condensed",sans-serif;padding:4px 12px;border-radius:8px;color:#fff}.sick .a.no{background:#6f7f89}.sick .a.maybe{background:#c27c0e}.sick .a.yes{background:#239a5b}.sick .w{font-size:14px;color:#e6f2f6;flex:1 1 220px}
+.score td,.score th{text-align:right}.score td:first-child,.score th:first-child{text-align:left}
+h1,h2,h3,.tile b,.vd,.big{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{color:#b9d3dd;margin:0 0 6px}.lede{font-size:18px;margin:0 0 18px;max-width:62ch}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.tile{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-rows:auto auto 1fr auto auto auto;row-gap:2px;padding:12px 10px 10px;border-radius:12px;color:#fff;min-height:132px;transition:box-shadow .15s,filter .15s;filter:saturate(.85) brightness(.92)}
+.tile:hover{filter:none}.tile:focus-visible{box-shadow:inset 0 0 0 3px #fff}.tile[aria-pressed=true]{filter:none;box-shadow:inset 0 0 0 3px #fff,0 8px 22px #0006}
+.tile .dn{font:700 20px/1 "Barlow Condensed",sans-serif;letter-spacing:.3px}.tile .dd{font-size:12px;opacity:.85;white-space:nowrap}
+.tile b{font-size:24px;line-height:1;align-self:end;margin-top:12px;white-space:nowrap}.tile .ts{font:600 13px/1.2 Inter,sans-serif;white-space:nowrap;margin-top:3px;opacity:.9}.tile .tg{font-size:30px}.tile .tg small{font-size:14px;opacity:.8;margin-left:1px}.tile .tw{font:700 15px/1.1 'Barlow Condensed',sans-serif;white-space:nowrap}
+.tile .tc{display:flex;gap:3px;margin-top:5px;align-items:center}.tile .tc i{width:14px;height:4px;border-radius:2px;background:#ffffff40}.tile .tc i.on{background:#fff}
+.pow{background:var(--pow)}.good{background:var(--good)}.firm{background:var(--firm)}.skip{background:var(--skip)}
+.alertbar{margin:14px 0 0;padding:8px 12px;border-radius:8px;background:#ffffff18;font-size:14px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.dayhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}.dayhead h2{font-size:34px;margin:0;margin-right:auto;line-height:1}
+.vd{color:#fff;padding:3px 12px;border-radius:999px;font-size:20px}.cf{color:var(--mut);font-size:14px}
+.flags{margin:0 0 12px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}.flags li{background:color-mix(in srgb,var(--skip) 14%,transparent);color:var(--skip);font-weight:600;font-size:14px;padding:4px 10px;border-radius:999px}
+h3{font-size:24px;margin:0 0 8px}
+.tips{margin:0;padding-left:20px}.tips li{margin-bottom:6px}
+.zones{list-style:none;margin:12px 0 0;padding:0;counter-reset:z}
+.zones li{border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
+.zones button{all:unset;cursor:pointer;display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;width:100%;padding:10px 12px;box-sizing:border-box;min-height:44px}
+.zones button:focus-visible{outline:2px solid var(--pow);border-radius:10px}
+.rank{font:700 22px "Barlow Condensed",sans-serif;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff}
+.zn{font-weight:600}.zl{font-size:13px;color:var(--mut)}.zf{font-size:13px;color:var(--mut);white-space:nowrap}
+.zwhy{margin:0;padding:0 14px 12px 56px;font-size:14px}.zwhy p{margin:4px 0}
+.mapcard{padding:12px}.tabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.tab{all:unset;cursor:pointer;font:600 15px Inter,sans-serif;padding:10px 14px;border-radius:999px;border:1px solid var(--line);min-height:20px}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tab:focus-visible{outline:2px solid var(--pow)}
+.wind{margin-left:auto;font-size:14px;color:var(--mut);display:flex;align-items:center;gap:6px}.wind svg{width:34px;height:34px}
+.map{position:relative;width:100%;aspect-ratio:1920/1484;border-radius:10px;overflow:hidden;background:#cfe0ea}
+.map img,.map svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.zfill{cursor:pointer;transition:opacity .2s}.zfill.dim{opacity:.25}
+.badge .bn{font:800 104px "Barlow Condensed",sans-serif;fill:#fff;pointer-events:none}.badge .bc{font:800 52px Inter,sans-serif;fill:#fff;paint-order:stroke;stroke:#000b;stroke-width:8px;letter-spacing:2px;pointer-events:none}
+.liftcap{position:absolute;left:10px;bottom:10px;z-index:2;margin:0;background:#0b1d26e6;color:#fff;padding:6px 10px;border-radius:8px;font-size:13px}
+.credit{font-size:11px;color:var(--mut);margin:8px 0 0}
+.zrep{margin-top:12px}.zrh{display:flex;align-items:center;gap:10px}.zrb{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 20px "Barlow Condensed",sans-serif}
+.zrh b{display:block;font:700 22px/1.1 "Barlow Condensed",sans-serif}.zrh small{color:var(--mut);font-size:12px}
+.zrt{font-size:16px;line-height:1.5;margin:10px 0}.zrl,.zrp{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
+.lchip,.rchip{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:5px 10px;border-radius:999px;border:1px solid var(--line)}.lchip .dot{width:8px;height:8px}
+.rchip.g{border-color:var(--good);color:var(--good)}.zrk{font-size:12px;font-weight:700;color:var(--mut);margin-right:2px}.zri{font-size:13px;color:var(--mut);margin:6px 0 0}
+.plancard{margin-top:16px}
+.hourly{margin-top:26px}.slices{position:relative;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;scrollbar-width:thin}.slices .slice{flex:0 0 240px;scroll-snap-align:start}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.snav{display:flex;gap:6px}.snav button{all:unset;cursor:pointer;width:40px;height:40px;border-radius:999px;border:1px solid var(--line);display:grid;place-items:center;font-size:20px;background:var(--card);color:var(--ink)}.snav button:focus-visible{outline:2px solid var(--pow)}
+.daypills{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.slice{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.slice header{padding:12px 14px 8px;display:flex;justify-content:space-between;align-items:baseline}.slice header b{font:700 24px "Barlow Condensed",sans-serif}.slice header span{color:var(--mut);font-size:13px}
+.lvl{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.lvl .nm{font-weight:600;font-size:14px}.lvl .nm small{display:block;font-weight:400}
+.lvl .sn{font:700 30px/1 "Barlow Condensed",sans-serif;text-align:right;min-width:3.2ch}.lvl .sn.zero{color:var(--mut);font-weight:600}
+.lvl .tp{font-variant-numeric:tabular-nums;font-size:15px;text-align:right;min-width:3.2ch;padding:3px 7px;border-radius:6px}
+.tp.cold{background:color-mix(in srgb,var(--pow) 18%,transparent)}.tp.warm{background:color-mix(in srgb,var(--skip) 18%,transparent)}
+.lvl .rn{font:700 15px Inter,sans-serif;color:var(--skip);text-align:right}
+.slice footer{margin-top:auto;padding:10px 14px;background:color-mix(in srgb,var(--line) 35%,transparent);font-size:13px;color:var(--mut);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.slice.ov header b{color:var(--ink)}.slice header .dt{display:block;font:600 13px Inter,sans-serif;color:var(--mut)}
+@media(max-width:900px){.slices .slice{flex:0 0 min(78%,280px)}}
+.zone{stroke:var(--card);stroke-width:3;cursor:pointer;transition:opacity .2s}.zone.dim{opacity:.35}
+.mlab{font:600 13px Inter,sans-serif;fill:#fff;pointer-events:none;paint-order:stroke;stroke:#0008;stroke-width:3px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--mut);font-weight:600}small{color:var(--mut);font-size:12px}.rain{color:var(--skip);font-size:13px}
+tr.ovr td{color:var(--mut)}tr.mrow td{font-size:13px;color:var(--mut);background:color-mix(in srgb,var(--line) 30%,transparent)}
+.btn{all:unset;cursor:pointer;font-size:14px;font-weight:600;color:var(--pow);padding:10px 0;min-height:24px}
+.mods{font-size:14px;color:var(--mut);margin:10px 0 0}
+.legend-h{font-size:12px;color:#9fbccb;margin:8px 0 0}
+.now{margin-top:18px;background:#ffffff10;border:1px solid #ffffff1f;border-radius:14px;padding:14px 16px;color:#cfe3ea}
+.now .nh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}.now .nh h2{font-size:20px;margin:0;color:#fff;letter-spacing:.3px}.now .nh span{font-size:12px;color:#9fbccb;white-space:nowrap}.now td small{white-space:normal}.now tbody th{width:32%}
+.now table{width:100%;border-collapse:collapse;font-size:14px}.now th,.now td{padding:9px 0;border-top:1px solid #ffffff1a;text-align:left;font-weight:500;color:#cfe3ea;background:none}
+.now thead th{border-top:0;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:#9fbccb;padding-top:0}.now td{color:#fff;font:700 20px/1.1 "Barlow Condensed",sans-serif;width:34%}.now td small{display:block;font:500 12px Inter,sans-serif;color:#9fbccb;margin-top:2px}
+.now .nf{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.now .nf span{background:#ffffff14;border-radius:999px;padding:5px 11px;font-size:13px;color:#e6f2f6}.now .nf b{color:#fff}
+.gscroll{overflow-x:auto;margin-top:8px;border:1px solid var(--line);border-radius:12px;scroll-behavior:smooth}
+.fhead .snav{flex:none}.fhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.fhead .note{margin:4px 0 0}
+.grid5 .dclick,.grid5 .bclick,.grid5 tbody td,.grid5 .bars td{cursor:pointer}.grid5 .dclick:hover,.grid5 .bclick:hover{color:var(--pow)}
+.grid5 .dsel{background:color-mix(in srgb,var(--pow) 12%,var(--card))}
+.grid5 .selc{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--ink) 9%,transparent)}.grid5 th.selc{color:var(--ink)}
+.grid5 .curh{position:relative}.grid5 .curh::after{content:"";position:absolute;left:50%;top:3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--acc)}
+.grid5 tbody td:first-child,.grid5 .bars th{width:84px}.grid5 .bars th{font-size:11px;font-weight:600;color:var(--mut);text-align:left;vertical-align:bottom}.grid5 .bars td{height:48px;vertical-align:bottom;padding:4px 7px 0;border-bottom:1px solid var(--line)}
+.grid5 .bars i{display:block;width:16px;margin:0 auto;border-radius:3px 3px 0 0;background:var(--pow)}.grid5 .bars i.rn{height:4px!important;background:var(--warm)}
+.gkey{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--mut);margin:8px 0 0}.gkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}.gkey .k1{background:var(--pow)}.gkey .k2{background:var(--warm)}.gkey .k3{background:var(--acc);border-radius:50%}
+.bdet{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}.bdh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bdh b{font:700 22px "Barlow Condensed",sans-serif}.bdh span{color:var(--mut);font-size:13px;white-space:nowrap}
+.blv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.bl{background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:10px;padding:10px;display:grid;gap:2px}
+.bl .nm{font-weight:600;font-size:14px}.bl .nm small{display:block;font-weight:400;font-size:12px;color:var(--mut)}.bl .bv{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin-top:4px}.bl .bv.rn{color:var(--warm);font-size:20px}.bl .bt{font-size:15px;font-weight:600}.bl .bt.warm{color:var(--warm)}
+.bft{font-size:14px;color:var(--mut);margin:0 0 6px}.bft b{color:var(--ink)}.bl .bn{font-size:11px;color:var(--warm);font-weight:600;margin-top:2px}
+.bsum{font-size:16px;line-height:1.5;margin:8px 0 12px;padding:12px 14px;border-radius:10px;background:color-mix(in srgb,var(--pow) 10%,transparent);border-left:3px solid var(--pow)}
+.nerd{margin-top:12px}.nerd summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--pow);padding:8px 0;min-height:24px}.nerd .mgrid{margin-top:6px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+.mtw{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.mt{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.mt th,.mt td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.mt th{font-size:12px;font-weight:600;color:var(--mut);background:color-mix(in srgb,var(--ink) 4%,transparent)}.mt th:first-child{color:var(--ink);font-size:13px;text-align:left}
+.mt td:first-child{text-align:left;color:var(--mut);font-weight:500}.mt tr:last-child td{border-bottom:0}
+.mt tr.med td{font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--pow) 8%,transparent)}.mt td.rn{color:var(--warm);font-weight:700}.mt td.sn{color:var(--pow);font-weight:700}.mt td.z{color:var(--mut)}.mt tr.med td.rn{color:var(--warm)}.mt tr.med td.sn{color:var(--pow)}
+.grid5{border-collapse:separate;border-spacing:0;font-size:13px;width:max-content;min-width:100%}
+.grid5 th,.grid5 td{padding:6px 7px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+.grid5 th:first-child,.grid5 td:first-child{position:sticky;left:0;background:var(--card);text-align:left;z-index:1;font-weight:600;border-right:1px solid var(--line)}
+
+.grid5 .bh th:nth-child(n){}
+.grid5 .dh th{font:700 16px "Barlow Condensed",sans-serif;border-left:2px solid var(--line)}.grid5 .dh th span{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;color:#fff;font-size:13px}
+.grid5 .bh th{font-weight:600;color:var(--mut);font-size:12px}.grid5 .g0{border-left:2px solid var(--line)}
+.grid5 td.past{opacity:.3}.grid5 td.cur{box-shadow:inset 2px 0 0 var(--pow),inset -2px 0 0 var(--pow)}
+.avsum{font:700 20px 'Barlow Condensed',sans-serif}#avyhead{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;vertical-align:middle}
+.grid5 tr.grp td{font-size:11px;font-weight:600;color:var(--mut);text-transform:none;padding:12px 7px 4px;border-bottom:0;text-align:left}.grid5 tr.grp td:first-child{white-space:nowrap}
+.grid5 td{font-variant-numeric:tabular-nums}.grid5 td:first-child{font-weight:500;color:var(--mut)}
+.grid5 tr.sep td{border-top:2px solid var(--line)}
+.smimg{width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--line);margin-top:6px;aspect-ratio:900/520}
+.lghead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}h4{margin:6px 0 8px;font-size:15px}
+.lg{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr);gap:24px}
+.lifts{list-style:none;margin:0;padding:0}.lifts li{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.dot{width:12px;height:12px;border-radius:50%}.s-open{background:#22c55e}.s-sched{background:#86efac;outline:2px solid #22c55e}.s-hold{background:#f59e0b}.s-closed{background:#9aa7b0}
+.wh{display:block;width:100%;font-size:11px;color:var(--mut);padding-left:18px}.crowd.cChill{background:color-mix(in srgb,var(--good) 18%,transparent)!important;color:var(--good)!important}.crowd.cBusy{background:color-mix(in srgb,#c27c0e 20%,transparent)!important;color:#e0a030!important}.crowd.cZoo{background:color-mix(in srgb,var(--skip) 20%,transparent)!important}.dn2{color:var(--mut)!important}
+.lbtn{all:unset;cursor:pointer;min-height:24px}.lbtn[aria-pressed=true]{font-weight:700;text-decoration:underline;text-underline-offset:3px}.lbtn:focus-visible{outline:2px solid var(--pow)}
+.dash-sel{font:600 15px Inter,sans-serif;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:40px}
+.lifts .st{font-size:13px;color:var(--mut);text-align:right}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.chip{all:unset;cursor:pointer;font-size:14px;font-weight:600;padding:8px 12px;border-radius:999px;border:1px solid var(--line)}.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.chip:focus-visible{outline:2px solid var(--pow)}
+.search{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-bottom:6px}
+.runs{list-style:none;margin:0;padding:0;max-height:460px;overflow:auto}.runs li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line)}
+.runs li.closed .rn2{color:var(--mut)}.rn2 small{display:block;color:var(--mut);font-size:12px}
+.badges{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.bd{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--line);color:var(--mut)}.bd.op{background:#22c55e22;color:#15803d}.bd.gr{background:#0ea5e922;color:#0369a1}
+:root[data-theme=dark] .bd.op{color:#4ade80}:root[data-theme=dark] .bd.gr{color:#7dd3fc}
+.df{width:18px;height:18px;display:block}
+.srep p{font-size:14px}.liftcap{font-size:14px;margin:8px 0 0;min-height:1.4em}
+@media(max-width:860px){.lg{grid-template-columns:1fr}}
+.avy{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:start}
+.dg{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;font-size:14px;align-items:center}
+.dg .c{padding:8px;border-radius:6px;text-align:center;font-weight:600;color:#111}
+.d1{background:#50b848}.d2{background:#fff200}.d3{background:#f7941e}.d4{background:#ed1c24;color:#fff!important}.d5{background:#231f20;color:#fff!important}.d0{background:var(--line)}
+.probs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:14px}
+.prob{border:1px solid var(--line);border-radius:10px;padding:12px}.prob svg{width:140px;height:140px;display:block;margin:6px auto}
+.note{font-size:14px;color:var(--mut)}
+.links a,.cams a,.zcam a{color:var(--pow);font-weight:600}
+.cams{list-style:none;padding:0;margin:8px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}
+.cams a{display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;text-decoration:none}
+.cams a::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--skip);flex:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--skip) 25%,transparent)}
+.cams small{display:block;font-weight:400}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;min-height:24px}
+@media(max-width:860px){.grid2,.avy{grid-template-columns:1fr}}
+.grid2.plan{grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr)}@media(max-width:860px){.grid2.plan{grid-template-columns:1fr}}
+@media(max-width:600px){.board{gap:5px}.tile{padding:10px 7px 9px;min-height:118px}.tile .tg{font-size:24px}.tile .tw{font-size:13px}.tile .dn{font-size:17px}.tile .dd{font-size:11px}.tile .ts{font-size:13px}.tile .tc i{width:9px}table{font-size:13px}th,td{padding:6px 5px}.zwhy{padding-left:14px}}
+@media (prefers-reduced-motion:reduce){.tile,.zone{transition:none}}
+.spk{margin:.6rem 0 0;font-size:.9rem;line-height:1.4}.spk small{display:block;opacity:.7;font-size:.78rem;margin-top:.15rem}
+</style></head><body>
+<section class="band hero"><div class="fx" id="fx" aria-hidden="true"></div><div class="wrap">
+<h1>Schweitzer ski forecast</h1>
+<p class="sub" id="gen"></p>
+<div class="stoke" id="stoke"><div class="sk-n"><b id="skn"></b><span>/10</span></div><div class="sk-t"><span class="sk-l" id="skday">Stoke meter</span><strong id="skline"></strong><div class="sk-bar"><i id="skbar"></i></div></div></div>
+<div class="sick" id="sick" hidden></div>
+<p class="lede" id="lede"></p>
+<div class="board" id="board" role="group" aria-label="Pick a day"></div>
+<p class="legend-h">Score is the stoke meter for each day. Snow is the overnight plus day median up top. Bars show confidence.</p>
+<p class="alertbar" id="alertbar" hidden></p>
+<div class="now" id="now" hidden></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<div class="dayhead"><h2 id="dtitle"></h2><span class="vd" id="dverdict"></span><span class="cf" id="dconf"></span></div>
+<ul class="flags" id="dflags"></ul>
+<div class="card mapcard"><div class="tabs" role="tablist"><button type="button" role="tab" class="tab" data-m="bowl">Schweitzer Bowl</button><button type="button" role="tab" class="tab" data-m="outback">Outback Bowl</button><span class="wind" id="wind"></span></div>
+<div class="map" id="map"><p class="liftcap" id="liftcap" hidden></p></div>
+<div class="zrep" id="zrep" aria-live="polite"></div>
+<p class="credit">Map © Schweitzer Mountain Resort, art by James Niehues</p></div>
+<div class="card plancard"><h3>Game plan</h3><ul class="tips" id="tips"></ul><p class="note" id="windline" hidden></p></div>
+
+</div></section>
+
+<section class="band" style="padding-top:0" id="grid-sec"><div class="wrap card">
+<div class="fhead"><div><h3>Forecast</h3><p class="note">Five days in Pacific-time blocks: AM 6–10, Midday 10–2, PM 2–6, Night 6 PM–6 AM. Model median. Tap a day to jump to it, or a column for the detail and every model.</p></div>
+<div class="snav"><button type="button" id="gprev" aria-label="Earlier">‹</button><button type="button" id="gnext" aria-label="Later">›</button></div></div>
+<div class="gscroll" id="gscroll"><table class="grid5" id="grid5"></table></div>
+<p class="gkey"><span><i class="k1"></i>Snow, darker is more</span><span><i class="k2"></i>Rain, above freezing, or freezing level over the village</span><span><i class="k3"></i>Now</span></p>
+<div class="bdet" id="bdet" aria-live="polite"></div>
+</div></section>
+<section class="band" style="padding-top:0" id="maps-sec"><div class="wrap card">
+<h3>Regional snow maps</h3><p class="note">Model-median snowfall across the Cascades, Inland Northwest and Panhandle, built from the same five-model data. Compare Schweitzer with the other mountains before you pick where to ski.</p>
+<div class="tabs" id="smtabs" role="tablist"></div><div class="tabs" id="smmodels" role="group" aria-label="Model"></div>
+<img id="smimg" class="smimg" alt="">
+</div></section>
+<section class="band" style="padding-top:0" id="lifts-sec"><div class="wrap card">
+<div class="lghead"><h3>Lifts and grooming</h3><span class="note" id="lgupd"></span></div>
+<div class="lg"><div><h4>Lifts</h4><ul class="lifts" id="lifts"></ul><p class="note" id="liftorder"></p><details class="srep"><summary>Today's snow report from Schweitzer</summary><p id="srep"></p></details></div>
+<div><h4>Runs</h4><p class="note" style="margin:0 0 8px">Pick a chair (or tap one on the left), then filter. Which runs belong to each chair comes from the trail map.</p><div class="chips" id="chips" role="group" aria-label="Filter runs"></div><input class="search" id="search" type="search" placeholder="Find a run" aria-label="Find a run"><ul class="runs" id="runs"></ul></div></div>
+<p class="note" id="lgfail" hidden>The lift and grooming feed didn't load on this run. Check <a href="https://www.schweitzer.com/mountain-info/mountain-report">Schweitzer's mountain report</a>.</p>
+</div></section>
+
+
+<section class="band" style="padding-top:0"><div class="wrap grid2">
+<div class="card" style="grid-column:1/-1"><h3>Live cams</h3><p class="note">Check the zone you're targeting before you drive up. They open in YouTube or Roundshot, since this page can't play other sites' video.</p><ul class="cams" id="cams"></ul></div>
+<div class="card"><h3>National Weather Service</h3><div id="afd"></div><details><summary>Point forecast near the village</summary><ul id="nws"></ul></details></div>
+</div></section>
+
+<section class="band" style="padding-top:0" id="avy-sec"><div class="wrap"><details class="card"><summary><span class="avsum">Avalanche: IPAC, Selkirk Mountains</span> <span id="avyhead"></span></summary>
+<p class="note">This forecast covers the backcountry, including terrain beyond Schweitzer's boundary gates. Ski patrol manages avalanche risk inside the boundary. Read it as what the snowpack is doing, and as the rule for anything past the ropes.</p>
+<div id="avy"></div>
+</details></div></section>
+<section class="band" style="padding-top:0" id="score-sec"><div class="wrap card"><h3>Model scorecard</h3><p class="note">Each morning the page logs every model's 24-hour summit snow forecast. The next day it grades them against the resort's 24-hour report.</p><div id="scorebox"></div></div></section>
+<section class="band" style="padding-top:0"><div class="wrap"><details class="card"><summary>How this is made</summary>
+<p>The model numbers come from Open-Meteo: ECMWF IFS (25 km), GFS global, HRRR (3 km, first 48 hours), Canadian GEM and German ICON. Each block shows the model median. "Show every model" breaks it out by model. Base figures use the Outback base (3,960 ft), village figures use the village (4,700 ft), and summit figures use the top of Lakeview (6,389 ft). Each point uses its own grid cell, adjusted to its true elevation. The freezing level is worked out from the base and summit temperatures, so treat it as approximate. Gusts are model gusts at 10 m, not lift anemometer readings.</p>
+<p>Verdicts follow fixed rules. Skip means rain at the village, median gusts of 40 mph or more, or an NWS wind alert. A powder day needs 6 inches or more overnight plus morning. Good needs 2 inches or more. Confidence comes from how far apart the models are on the day's total.</p>
+<p>Best-snow ranking starts from new snow. It adds wind loading when ridge-level winds (800 hPa, about 6,400 ft) of more than 15 mph blow across available snow, from the evening before through 4 PM. Slopes facing away from the wind collect snow, and slopes facing into it get scoured. Rain crust takes points off zones that reach below the rain line. This is a rule of thumb from wind, aspect and temperature. It is not an observation.</p>
+<p id="errs"></p></details></div></section>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const VC = {"Powder day":"pow","Good":"good","Firm":"firm","Skip":"skip"};
+const sn = (x) => x == null ? "—" : (x < 0.05 ? "0" : x.toFixed(1)) + "″";
+const f0 = (x) => x == null ? "—" : Math.round(x) + "";
+const fz = (x) => x == null ? "—" : (Math.round(x/100)*100).toLocaleString() + " ft" + (x < 3960 ? " (below base)" : "");
+const ZN = Object.fromEntries(D.zones.map(z => [z.id, z]));
+const RC = ["#0ea5e9","#239a5b","#c9a227","#8a96a0"];
+let sel = 0, showModels = false, hiZone = null;
+try { const s = localStorage.getItem('schw-day'); if (s && +s < D.report.length) sel = +s; } catch (e) {}
+
+$('gen').textContent = "Updated " + D.generated_label + " · 5 models, NWS, IPAC";
+if (D.alerts.length) { $('alertbar').hidden = false; $('alertbar').textContent = "NWS alert for the resort: " + D.alerts.join(", "); }
+if (D.errors.length) $('errs').textContent = "Sources that failed on this run: " + D.errors.join(", ") + ".";
+
+const board = $('board');
+const GW = s => s <= 1 ? 'Sucks' : s <= 3 ? 'Meh' : s <= 5 ? 'Decent' : s <= 7 ? 'Hell yes' : s <= 9 ? 'Send it' : 'Holy shit';
+const GC = s => s <= 1 ? '#b3313a' : s <= 3 ? '#c4621a' : s <= 5 ? '#a8890f' : s <= 7 ? '#239a5b' : '#0b84c6';
+function buildBoard() {
+  board.replaceChildren();
+  D.report.forEach((r, i) => {
+    const k = stokeScore(i), b = el('button', 'tile'); b.type = 'button'; b.style.background = GC(k.s);
+    const tc = el('span','tc'); const nc = {High:3, Medium:2, Low:1}[r.conf] || 0; for (let q = 0; q < 3; q++) tc.append(el('i', q < nc ? 'on' : null)); tc.title = r.conf + ' confidence';
+    b.setAttribute('aria-label', r.label + ': ' + k.s + ' out of 10, ' + GW(k.s) + ', ' + sn(r.tmed) + ', ' + r.conf + ' confidence');
+    const g = el('b', 'tg'); g.append(String(k.s), el('small', null, '/10'));
+    b.append(el('span','dn',r.dow), el('span','dd',r.short), g, el('span','tw', GW(k.s)), el('span','ts', '❄ ' + sn(r.tmed)), tc);
+    b.setAttribute('aria-pressed', i === sel);
+    b.addEventListener('click', () => { pick(i); stoke(); });
+    board.append(b);
+  });
+}
+
+let selB = -1;
+function firstOf(i) { const n = Date.now(), G = TL.filter(x => x.gday >= 0); let k = G.findIndex(x => x.gday === i && x.end > n); if (k < 0) k = G.findIndex(x => x.gday === i); return k; }
+function jump(smooth) {
+  const sc = $('gscroll'), t = $('grid5'), c = t.querySelector('td[data-i="' + selB + '"]'), lab = t.querySelector('tbody td'); if (!c) return;
+  sc.scrollTo({left: Math.max(0, c.offsetLeft - (lab ? lab.offsetWidth : 0) - 4), behavior: smooth ? 'smooth' : 'auto'});
+}
+function pick(i) { sel = i; try { localStorage.setItem('schw-day', i); } catch (e) {} selB = firstOf(i); render(); grid5(); jump(true); }
+function pickB(k) { selB = k; const G = TL.filter(x => x.gday >= 0); if (G[k] && G[k].gday !== sel && G[k].gday < D.report.length) { sel = G[k].gday; try { localStorage.setItem('schw-day', sel); } catch (e) {} render(); } grid5(); }
+$('gprev').addEventListener('click', () => { const s = $('gscroll'); s.scrollBy({left: -(s.clientWidth * 0.7), behavior: 'smooth'}); });
+$('gnext').addEventListener('click', () => { const s = $('gscroll'); s.scrollBy({left: s.clientWidth * 0.7, behavior: 'smooth'}); });
+// Stoke lines: a pool per mood. The pick rotates with the calendar date and the day you're viewing,
+// so it changes every morning and two days in the same mood never show the same line.
+const SAY = {
+  couch: ["Nothing's open. You're fucked. Couch.", "Zero runs. Go buy a new beanie and cry.", "Mountain's closed. Netflix and wax your skis.", "Nada. Zip. Go shovel your driveway, at least that's snow."],
+  ribbon: ["White ribbon of death. This sucks ass.", "One groomer and a thousand Jerrys. Pass.", "Lap the ribbon, eat a burrito, go home.", "It's a skating rink with a chairlift. Enjoy.", "Bring your knee pads and lower your expectations."],
+  ribbonRain: ["White ribbon of death in the rain. You're fucked.", "One run and it's raining. Who hurt you?", "Wet groomer laps. Bring a trash bag poncho.", "Rain on the ribbon. Hard pass, dude."],
+  bed: ["Stay in bed. It sucks.", "Hit snooze. Hit it again.", "Your skis don't want to go either.", "Not worth the gas money. Go back to sleep.", "Today's a hard no. Make pancakes."],
+  wet: ["Wet, gross, sucks ass.", "Gore-Tex test day. You'll fail.", "Soggy as hell. Bring three pairs of gloves.", "Cascade concrete with a side of drizzle. Yum.", "Swamp skiing. Bring a snorkel."],
+  meh: ["Meh. A shitty ski day still beats work.", "Groomer cruising and hot cocoa. Fine.", "Edges sharp, ego low. Go anyway.", "Not great, not terrible. Get some vert in.", "Corduroy and chill. It'll do.", "Low bar, but it clears it. Barely."],
+  laps: ["Worth a few laps. Don't get your hopes up.", "Decent. Not life changing, but decent.", "Sneak out for a few hours. Nobody will notice.", "Some soft turns out there if you look.", "Solid B-minus day. Go earn the beer."],
+  good: ["Hell yeah. Get after it.", "Wax up, it's on.", "Pow turns are happening. Don't be late.", "Rope drop or regret it.", "This is the good shit. Send it."],
+  sick: ["Call in sick, you degenerate.", "Fake a cough. Grab your skis.", "Your boss will understand. Probably.", "Face shots incoming. Cancel everything.", "Tell work your grandma died. Again."],
+  epic: ["Holy shit. Blower day. Sell the car.", "Snorkel day. Clear your calendar for a week.", "Bottomless. You will cry happy tears.", "Quit your job. This is the one.", "Legendary. Tell your grandkids about it."]
+};
+function sayIt(k, i) {
+  const P = SAY[k], d0 = new Date(D.report[0].day + 'T12:00:00'), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 864e5);
+  return P[(doy * 3 + i) % P.length];
+}
+function stokeScore(i) {
+  const r = D.report[i], isToday = i === 0 && D.resort, OR = isToday ? openRuns() : null, L = isToday ? liftsNow() : null;
+  const BL = [r.ov, ...['AM','Mid','PM'].map(k => r.blocks[k])].filter(Boolean);
+  const hosed = L && !L.up.length, snow = BL.reduce((a, b) => a + (hosed ? b.sv : b.ss), 0);
+  const rain = ['AM','Mid','PM'].some(k => r.blocks[k] && r.blocks[k].rv >= 0.03 && r.blocks[k].sv < 0.05), gust = Math.max(...BL.map(b => b.g || 0));
+  const cold = BL.reduce((a, b) => a + b.ts, 0) / BL.length <= 24;
+  let s = 1.5 + Math.min(snow, 14) * 0.6 + (snow >= 3 && cold ? 1 : 0) - (rain ? 2.5 : 0) - (gust >= 40 ? 1.5 : 0);
+  let cap = 10, why = '';
+  if (r.verdict === 'Skip') cap = 3;
+  if (OR) { const frac = OR.length / Math.max(1, D.resort.trails.length);
+    if (!OR.length) { cap = 0; why = 'couch'; } else if (OR.length <= 4) { cap = Math.min(cap, 2); why = 'ribbon'; } else if (frac < 0.3) cap = Math.min(cap, 5); }
+  s = Math.max(OR && OR.length ? 1 : 0, Math.min(cap, Math.round(s)));
+  const line = sayIt(why === 'couch' ? 'couch' : why === 'ribbon' ? (rain ? 'ribbonRain' : 'ribbon') :
+    s <= 1 ? 'bed' : s <= 3 ? (rain ? 'wet' : 'meh') : s <= 5 ? 'laps' : s <= 7 ? 'good' : s <= 9 ? 'sick' : 'epic', i);
+  return {s, line, rain, snow, why};
+}
+function stoke() {
+  const r = D.report[sel], k = stokeScore(sel), s = k.s, line = k.line, snow = k.snow;
+  $('skn').textContent = s; $('skline').textContent = line; $('skbar').style.width = (s * 10) + '%';
+  $('skday').textContent = 'Stoke meter · ' + (sel === 0 ? 'today' : r.label.split(' ')[0]) + (sel > 0 && D.resort ? ' (assumes terrain opens)' : '');
+  // weather loop
+  const fx = $('fx'); fx.replaceChildren(); fx.className = 'fx';
+  const now = TL.find(x => x.gday === sel && x.end > Date.now()) || TL.find(x => x.gday === sel);
+  const b = now ? now.b : null, mode = b ? ((b.rv >= 0.02 && b.sv < 0.05) ? 'rain' : (b.ss >= 0.2 || snow >= 1) ? 'snow' : '') : '';
+  if (mode) { fx.classList.add(mode); const n = mode === 'rain' ? 40 : Math.min(70, 18 + Math.round(snow * 8));
+    for (let k = 0; k < n; k++) { const i = el('i'), sz = 2 + Math.random() * 4; i.style.left = (Math.random() * 100) + '%'; i.style.width = i.style.height = sz + 'px';
+      i.style.animationDuration = (mode === 'rain' ? 0.7 + Math.random() * 0.5 : 6 + Math.random() * 6) + 's'; i.style.animationDelay = (-Math.random() * 10) + 's'; fx.append(i); } }
+}
+function sick() {
+  const A = D.alert, box = $('sick'); box.replaceChildren(); if (!A) { box.hidden = true; return; }
+  box.hidden = false;
+  const ans = {yes: 'YES', maybe: 'MAYBE', no: 'NOPE'}[A.level];
+  const w = A.level === 'yes' ? `${A.n6} of ${A.n} models put 6″+ on the summit by ${A.dow} morning (median ${A.median}″). Fake the plague and send it.` :
+    A.level === 'maybe' ? `Median ${A.median}″ up top by ${A.dow} morning, and only ${A.n6} of ${A.n} models say 6″+. Keep a fake cough in your back pocket.` :
+    `Median ${A.median}″ up top through ${A.dow}. Go to work, nerd.`;
+  const OR = D.resort ? openRuns() : null;
+  box.append(el('span','q', 'Call in sick ' + A.dow + '?'), el('span','a ' + A.level, ans), el('span','w', w + (A.level !== 'no' && OR && OR.length <= 4 ? " Only matters if they open more than one groomer." : '')));
+}
+function scorecard() {
+  const S = D.score, box = $('scorebox'); box.replaceChildren(); if (!S) { box.append(el('p','note',"Scorecard didn't load on this run.")); return; }
+  if (!S.table.length) { box.append(el('p', null, `Tracking started. ${S.tracked} forecast${S.tracked === 1 ? '' : 's'} logged, waiting on the resort's next 24-hour snow report to grade them. A storm needs an inch or more up top to count.`)); return; }
+  box.append(el('p', null, S.best ? `After ${S.table[0].n} storms, trust ${S.best} at Schweitzer. It's been closest on summit snow.` : `Only ${S.table[0].n} storm${S.table[0].n === 1 ? '' : 's'} graded so far, so no winner yet. Needs three.`));
+  const t = el('table','score'), th = el('thead'), hr = el('tr'); ['Model','Storms','Avg miss','Leans'].forEach(c => hr.append(el('th', null, c))); th.append(hr); t.append(th);
+  const bd = el('tbody'); for (const r of S.table) { const tr = el('tr'); tr.append(el('td', null, r.model), el('td', null, r.n), el('td', null, r.mae + '″'), el('td', null, Math.abs(r.bias) < 0.5 ? 'Dead on' : r.bias > 0 ? 'Too snowy by ' + r.bias + '″' : 'Stingy by ' + (-r.bias) + '″')); bd.append(tr); }
+  t.append(bd); const w = el('div','scroll'); w.append(t); box.append(w);
+}
+function lede() {
+  const t = D.report[0], k0 = stokeScore(0), sc = D.report.map((_, i) => stokeScore(i).s);
+  let s = "Today's a " + k0.s + "/10. ";
+  const OR = D.resort ? openRuns() : null, rainFlag = (t.flags || []).find(f => /Rain on snow/.test(f));
+  if (OR && OR.length && OR.length <= 4) s += 'One chair, ' + OR.length + ' runs' + (rainFlag ? ', and rain on snow below about ' + ((rainFlag.match(/about ([\d,]+) ft/) || [])[1] || '?') + ' ft' : '') + ". It sucks. ";
+  else if (rainFlag) s += rainFlag.replace('Rain on snow', 'Rain on snow') + '. Gross. ';
+  else if (k0.s >= 7) s += "Quit reading and go. ";
+  let bi = -1; for (let i = 1; i < sc.length; i++) if (bi < 0 || sc[i] > sc[bi]) bi = i;
+  if (bi > 0) s += sc[bi] <= 3 ? "And nothing worth a damn all week. Best of a bad bunch: " + D.report[bi].label.split(' ')[0] + " (" + sc[bi] + "/10)." : "Next day worth a damn: " + D.report[bi].label.split(' ')[0] + " (" + sc[bi] + "/10, " + D.report[bi].conf.toLowerCase() + " confidence).";
+  $('lede').textContent = s;
+}
+
+const ZPOLY = {"bowl": {"bowl": [[30, 745], [330, 385], [1290, 305], [1310, 420], [1440, 520], [1590, 640], [1200, 860], [940, 930], [760, 950], [330, 880]]}, "outback": {"lakeside": [[700, 285], [1000, 240], [1125, 275], [1090, 520], [1020, 620], [830, 700], [760, 600], [730, 430]], "northridge": [[1150, 285], [1640, 370], [1645, 780], [1510, 900], [1330, 830], [1250, 620], [1110, 520]], "stella": [[360, 680], [520, 640], [800, 770], [880, 1050], [930, 1300], [850, 1340], [400, 1330], [150, 1250], [200, 800]]}};
+const LIFTLINES = {"bowl": {"Lakeview Triple": [[366, 376], [528, 574]], "Basin Express": [[582, 545], [932, 935]], "Great Escape Quad": [[935, 935], [1285, 322]], "Creekside Express": [[926, 1470], [935, 935]], "Sunnyside Double": [[1100, 1110], [1590, 650]], "Musical Carpet": [[952, 945], [962, 1085]]}, "outback": {"Colburn Triple": [[1128, 272], [822, 692]], "Cedar Park Express": [[1105, 325], [982, 1062]], "Stella Express": [[362, 678], [975, 1322]], "Idyle Our T-Bar": [[1462, 378], [1640, 366]], "Great Escape Quad": [[520, 418], [862, 212]], "Lakeview Triple": [[700, 225], [910, 90]], "Basin Express": [[395, 470], [745, 252]], "Sunnyside Double": [[400, 512], [510, 495]], "Creekside Express": [[0, 605], [395, 510]]}};
+const liftStatus = (n) => { const R = D.resort; if (!R) return null; const l = R.lifts.find(x => x.name.toLowerCase() === n.toLowerCase()); return l || null; };
+const sCls = (s) => s === 'open' ? 's-open' : s === 'scheduled' ? 's-sched' : /hold/.test(s || '') ? 's-hold' : 's-closed';
+const sCol = {"s-open":"#22c55e","s-sched":"#22c55e","s-hold":"#f59e0b","s-closed":"#8a96a0"};
+const sTxt = (l) => !l ? 'status unknown' : l.status === 'scheduled' ? 'scheduled' + (l.hours ? ', ' + l.hours : '') : l.status + (l.hours && l.status === 'open' ? ', ' + l.hours : '');
+const MAPZONE = {bowl:"bowl", lakeside:"outback", northridge:"outback", stella:"outback"};
+let mapSel = null;
+function drawMap(r) {
+  const rank = Object.fromEntries(r.zones.map((z, i) => [z.id, i]));
+  if (!hiZone || !rank.hasOwnProperty(hiZone)) hiZone = (r.zones.find(z => !zoneShut(z.id, r)) || r.zones[0]).id;
+  if (!mapSel || mapLock !== hiZone) { mapSel = MAPZONE[hiZone]; mapLock = hiZone; }
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.m === mapSel));
+  const box = $('map'), lcap = $('liftcap'); box.replaceChildren(lcap);
+  const img = new Image(); img.src = 'map-' + mapSel + '.jpg'; img.alt = (mapSel === 'bowl' ? 'Schweitzer Bowl' : 'Outback Bowl') + ' trail map'; box.append(img);
+  const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, 'svg');
+  s.setAttribute('viewBox', '0 0 1920 1484'); s.setAttribute('preserveAspectRatio', 'none');
+  s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Zones ranked: ' + r.zones.map((z,i) => (i+1) + '. ' + ZN[z.id].name).join(', '));
+  let h = '';
+  for (const [id, pts] of Object.entries(ZPOLY[mapSel])) {
+    const c = RC[rank[id]], d = 'M' + pts.map(p => p.join(' ')).join(' L') + ' Z';
+    h += `<path class="zfill${hiZone && hiZone !== id ? ' dim' : ''}" data-z="${id}" d="${d}" fill="${c}" fill-opacity="${zoneShut(id, r) ? .14 : .34}" stroke="${c}" stroke-width="10" stroke-linejoin="round"${zoneShut(id, r) ? ' stroke-dasharray="30 20"' : ''}/>`;
+    const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    const shut = zoneShut(id, r);
+    h += `<g class="badge" data-z="${id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="${hiZone === id ? 96 : 82}" fill="${c}" stroke="#fff" stroke-width="${hiZone === id ? 16 : 10}"/><text x="${cx}" y="${cy + 36}" text-anchor="middle" class="bn">${rank[id] + 1}</text>${shut ? `<text x="${cx}" y="${cy + 150}" text-anchor="middle" class="bc">CLOSED</text>` : ''}</g>`;
+  }
+  for (const [nm, [p1, p2]] of Object.entries(LIFTLINES[mapSel])) {
+    const l = liftStatus(nm), c = sCol[sCls(l && l.status)];
+    h += `<g class="lift" data-l="${nm}" style="cursor:pointer"><line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="#fff" stroke-width="26" stroke-linecap="round" opacity=".9"/><line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="${c}" stroke-width="14" stroke-linecap="round"${l && l.status === 'closed' ? ' stroke-dasharray="6 26"' : ''}/><line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="transparent" stroke-width="70"/></g>`;
+  }
+  s.innerHTML = h;
+  s.querySelectorAll('.lift').forEach(g => g.addEventListener('click', (e) => { e.stopPropagation(); const l = liftStatus(g.dataset.l), lc = $('liftcap'); lc.textContent = g.dataset.l + ': ' + sTxt(l); lc.hidden = false; clearTimeout(lc._t); lc._t = setTimeout(() => lc.hidden = true, 3500); }));
+  s.querySelectorAll('.zfill, .badge').forEach(p => p.addEventListener('click', () => { hiZone = p.dataset.z; render(); $('zrep').scrollIntoView({block:'nearest', behavior:'smooth'}); }));
+  box.append(s);
+  zoneReport(r, rank);
+  const t = r.transport, w = $('wind'); w.replaceChildren();
+  if (t && t.mag >= 20) {
+    const c = document.createElementNS(ns, 'svg'); c.setAttribute('viewBox', '-20 -20 40 40'); c.setAttribute('aria-hidden', 'true');
+    c.innerHTML = `<circle r="18" fill="none" stroke="var(--line)" stroke-width="2"/><text y="-11" text-anchor="middle" font-size="7" fill="var(--mut)">N</text><g transform="rotate(${t.to})"><path d="M0 12 L0 -10" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round"/><path d="M-5 -6 L0 -13 L5 -6" fill="none" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    w.append(c, el('span', null, cmp(t.frm) + ' wind, loading ' + cmp(t.to) + ' slopes'));
+  } else w.append(el('span', null, 'Light ridge winds'));
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { const r = D.report[sel], zs = Object.keys(ZPOLY[t.dataset.m]); hiZone = r.zones.map(z => z.id).find(id => zs.includes(id)); mapSel = t.dataset.m; mapLock = hiZone; render(); }));
+let mapLock = null;
+const ZCHAIRS = {bowl: ["Lakeview Triple", "Basin Express", "Great Escape Quad", "Sunnyside Double", "Creekside Express"], lakeside: ["Colburn Triple"], northridge: ["Idyle Our T-Bar", "Cedar Park Express"], stella: ["Stella Express"]};
+function zoneShut(id, r) { if (!D.resort || D.report.indexOf(r) !== 0) return false; return !(ZCHAIRS[id] || []).some(n => { const l = liftStatus(n); return l && (l.status === 'open' || l.status === 'scheduled'); }); }
+function zoneReport(r, rank) {
+  const box = $('zrep'); box.replaceChildren(); const id = hiZone; if (!id) return;
+  const Z = ZN[id], zr = r.zones.find(z => z.id === id) || {why: []}, today = D.report.indexOf(r) === 0 && D.resort, shut = zoneShut(id, r);
+  const hd = el('div','zrh'), bd = el('span','zrb', rank[id] + 1); bd.style.background = RC[rank[id]];
+  const tt = el('div'); tt.append(el('b', null, Z.name), el('small', null, 'Faces ' + Z.faces)); hd.append(bd, tt); box.append(hd);
+  const why = zr.why.join(' ').toLowerCase(), lines = [];
+  const loaded = /loading/.test(why), scoured = /scour/.test(why), crust = /rain crust/.test(why);
+  if (shut) lines.push("Closed. Drool all you want, you're not skiing that shit today.");
+  else if (today && openRuns().length <= 4 && D.resort.trails.some(t => t.status === 'open' && (t.zone === id || (id === 'bowl' && ZCHAIRS.bowl.includes(t.chair))))) { box.append(el('p','zrt', ribbon(openRuns()))); }
+  else if (r.tie) lines.push("Nothing special anywhere, so this is as good as the rest.");
+  if ((!shut || !today) && !(today && openRuns().length <= 4)) {
+    if (loaded) lines.push("Wind's been stacking snow in here, so it's deeper and wind-packed. This is where the goods are, so go get some.");
+    if (scoured) lines.push('Wind is stripping it, so expect firm, scraped snow up top.');
+    if (crust) { const L = today ? liftsNow() : null, upHere = L ? L.up.filter(n => (ZCHAIRS[id] || []).includes(n)) : null;
+      lines.push(L && !upHere.length ? 'Rain crust down low, and ' + (L.ch.filter(n => (ZCHAIRS[id] || []).includes(n)).join(' and ') || 'nothing running') + " doesn't get you above it. You're fucked." : 'Rain crust down low, so keep it up high' + (L ? ' on ' + upHere.join(' and ') : ' where you can') + '.'); }
+    if (!loaded && !scoured && !crust) lines.push(r.tmed >= 2 ? 'Fresh snow, no wind bullshit. Go ski it.' : 'Nothing special. Ski it for the terrain, because the snow sure as hell isn\'t the draw.');
+  }
+  if (lines.length) box.append(el('p','zrt', lines.join(' ')));
+  // lifts
+  const lw = el('div','zrl');
+  for (const n of ZCHAIRS[id] || []) { const l = liftStatus(n), c = el('span','lchip'); c.append(el('i','dot ' + sCls(l && l.status)), n.replace(/ (Triple|Quad|Double|Express|T-Bar)$/, '')); if (today) c.title = sTxt(l); lw.append(c); }
+  if (today) box.append(lw);
+  // runs to poke into
+  const picks = (Z.lifts.split(':')[1] || '').split(',').map(s => s.trim()).filter(Boolean);
+  let runs = [];
+  if (today) { runs = D.resort.trails.filter(t => (t.zone === id || (id === 'bowl' && (ZCHAIRS.bowl.includes(t.chair)))) && t.status === 'open');
+    runs.sort((a, b) => (b.groomed !== 'No') - (a.groomed !== 'No')); }
+  const pw = el('div','zrp');
+  if (runs.length) { pw.append(el('span','zrk','Poke into')); runs.slice(0, 10).forEach(t => pw.append(el('span','rchip' + (t.groomed !== 'No' ? ' g' : ''), t.name + (t.groomed !== 'No' ? ' · groomed' : '')))); }
+  else if (picks.length) { pw.append(el('span','zrk', shut || !today ? 'The goods, when it opens' : 'Poke into')); picks.forEach(p => pw.append(el('span','rchip', p))); }
+  box.append(pw);
+  if (/past the boundary/i.test(why)) box.append(el('p','zri', 'Out the gates, this is exactly where IPAC flags slab problems. Inside the ropes, patrol has it.'));
+}
+const DIRS = ["N","NE","E","SE","S","SW","W","NW"];
+const cmp = (d) => DIRS[Math.floor(((d % 360) + 22.5) / 45) % 8];
+
+// Timeline of thirds across all days, as absolute times (Pacific is UTC-8 in ski season; PDT handled by offset of the date).
+const ptOffset = (iso) => { const d = new Date(iso + 'T12:00:00Z'); const s = d.toLocaleString('en-US', {timeZone:'America/Los_Angeles', timeZoneName:'short'}); return /PDT/.test(s) ? 7 : 8; };
+const at = (iso, h) => Date.parse(iso + 'T00:00:00Z') + (h + ptOffset(iso)) * 3600e3;
+const TL = [];
+D.report.forEach((d, i) => {
+  const prev = new Date(Date.parse(d.day + 'T12:00:00Z') - 864e5), prevLab = prev.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'});
+  const dl = new Date(d.day + 'T12:00:00Z').toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'});
+  if (d.ov) TL.push({day:i, gday:i-1, k:'ov', lab:'Night', hrs:'6 PM–6 AM', date: prevLab, start: at(d.day, -6), end: at(d.day, 6), b: d.ov});
+  [['AM','AM','6–10',6,10],['Mid','Midday','10–2',10,14],['PM','PM','2–6',14,18]].forEach(([k, lab, hrs, h0, h1]) => { if (d.blocks[k]) TL.push({day:i, gday:i, k, lab, hrs, date: dl, start: at(d.day, h0), end: at(d.day, h1), b: d.blocks[k]}); });
+});
+function grid5() {
+  const t = $('grid5'); t.replaceChildren();
+  const nowT = Date.now();
+  const dh = el('tr','dh'), bh = el('tr','bh'); dh.append(el('th')); bh.append(el('th'));
+  const GT0 = TL.filter(x => x.gday >= 0); if (selB < 0 || selB >= GT0.length) { selB = firstOf(sel); if (selB < 0) selB = Math.max(0, GT0.findIndex(x => x.end > nowT)); }
+  const GT = TL.filter(x => x.gday >= 0);
+  D.report.forEach((d, i) => { const cols = GT.filter(x => x.gday === i); if (!cols.length) return;
+    const th = el('th', null, new Date(d.day + 'T12:00:00Z').toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'})); th.colSpan = cols.length;
+    const v = el('span', VC[d.verdict], d.verdict); th.append(v); th.className = 'dclick' + (i === sel ? ' dsel' : ''); th.tabIndex = 0; th.setAttribute('role','button');
+    th.addEventListener('click', () => pick(i)); th.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(i); } }); dh.append(th);
+    cols.forEach((x, j) => { const k = GT.indexOf(x), h = el('th', (j === 0 ? 'g0 ' : '') + 'bclick' + (k === selB ? ' selc' : '') + (x.start <= nowT && x.end > nowT ? ' curh' : ''), x.lab); h.dataset.i = k; h.tabIndex = 0; h.setAttribute('role','button'); h.setAttribute('aria-pressed', k === selB);
+      h.addEventListener('click', () => pickB(k)); h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickB(k); } }); bh.append(h); }); });
+  const hd = el('thead'); hd.append(dh, bh); t.append(hd);
+  const br = el('tr','bars'); br.append(el('th', null, 'Summit snow'));
+  const mx = Math.max(1, ...GT.map(x => x.b.ss || 0));
+  GT.forEach((x, k) => { const td = el('td', (x.k === 'AM' ? 'g0 ' : '') + (k === selB ? 'selc ' : '') + (x.end <= nowT ? 'past' : '')), bar = el('i'); bar.style.height = Math.max(x.b.ss >= 0.05 ? 3 : 0, Math.round((x.b.ss || 0) / mx * 40)) + 'px'; if (x.b.rv >= 0.02 && x.b.sv < 0.05) bar.className = 'rn'; td.append(bar); td.dataset.i = k; td.addEventListener('click', () => pickB(k)); br.append(td); });
+  hd.append(br);
+  
+  const body = el('tbody');
+  const snowBg = (v) => v < 0.05 ? 'color:var(--mut)' : `background:color-mix(in srgb,var(--pow) ${Math.min(18 + v * 16, 80)}%,transparent);font-weight:700`;
+  const snv = (v) => v < 0.05 ? '–' : sn(v);
+  const tempBg = (v) => v == null ? '' : v > 32 ? 'color:var(--warm);font-weight:700' : '';
+  const RAIN = 'color:var(--warm);font-weight:700';
+  const rows = [
+    ['Summit', x => [snv(x.b.ss), snowBg(x.b.ss)]],
+    ['Village', x => x.b.rv >= 0.02 && x.b.sv < 0.05 ? ['rain', RAIN] : [snv(x.b.sv), snowBg(x.b.sv)]],
+    ['Base', x => x.b.rb >= 0.02 && x.b.sb < 0.05 ? ['rain', RAIN] : [snv(x.b.sb), snowBg(x.b.sb)]],
+    ['Summit', x => [f0(x.b.ts) + '°', tempBg(x.b.ts)], false, 'Temp °F'],
+    ['Village', x => [f0(x.b.tv) + '°', tempBg(x.b.tv)]],
+    ['Base', x => [f0(x.b.tb) + '°', tempBg(x.b.tb)]],
+    ['Freezing', x => [x.b.fz == null ? '—' : (Math.round(x.b.fz / 100) / 10).toFixed(1) + 'k', x.b.fz > 4700 ? 'color:var(--warm);font-weight:700' : ''], false, 'Freezing & wind'],
+    ['Summit gust', x => [f0(x.b.g), x.b.g >= 40 ? 'color:var(--warm);font-weight:700' : '']]];
+  const gh = (lab) => { const tr = el('tr','grp'), td = el('td', null, lab); tr.append(td); const f = el('td'); f.colSpan = GT.length; tr.append(f); body.append(tr); };
+  gh('Snow, inches');
+  rows.forEach(([name, fn, , grp]) => {
+    if (grp) gh(grp);
+    const tr = el('tr'); tr.append(el('td', null, name));
+    GT.forEach((x, j) => { const [txt, st] = fn(x), td = el('td', (x.k === 'AM' ? 'g0 ' : '') + (j === selB ? 'selc ' : '') + (x.end <= nowT ? 'past' : ''), txt); if (st) td.style.cssText = st; td.dataset.i = j; td.addEventListener('click', () => pickB(j)); tr.append(td); });
+    body.append(tr);
+  });
+  t.append(body);
+  detail(GT[selB]);
+}
+const UPPER = ["Lakeview Triple", "Great Escape Quad", "Colburn Triple", "Idyle Our T-Bar", "Stella Express"];
+function liftsNow() { const R = D.resort; if (!R) return null; const ch = R.lifts.filter(l => (l.status === 'open' || l.status === 'scheduled') && !/Carpet/.test(l.name)).map(l => l.name); return {ch, up: ch.filter(n => UPPER.includes(n))}; }
+function dens(T) { return T <= 15 ? [5, 'cold smoke'] : T <= 22 ? [7, 'blower'] : T <= 27 ? [9, 'creamy'] : T <= 31 ? [12, 'heavy'] : [16, 'glue']; }
+function crowd(iso, snow) {
+  const d = new Date(iso + 'T12:00:00Z'), dw = d.getUTCDay(), m = d.getUTCMonth() + 1, dd = d.getUTCDate();
+  const nth = (mon, wd, n) => { const x = new Date(Date.UTC(d.getUTCFullYear(), mon - 1, 1)); let c = 0; for (let k = 1; k <= 31; k++) { x.setUTCDate(k); if (x.getUTCMonth() !== mon - 1) break; if (x.getUTCDay() === wd && ++c === n) return k; } return -1; };
+  const holiday = (m === 12 && dd >= 19) || (m === 1 && dd <= 4) || (m === 1 && dd === nth(1, 1, 3)) || (m === 2 && dd === nth(2, 1, 3)) || (m === 11 && dw === 5 && dd - 1 === nth(11, 4, 4));
+  let lv = (dw === 0 || dw === 6 || holiday) ? 1 : 0; if (snow >= 6) lv++;
+  const why = [dw === 0 || dw === 6 ? 'weekend' : null, holiday ? 'holiday' : null, snow >= 6 ? 'powder day' : null].filter(Boolean).join(' + ');
+  return [['Chill', 'Crowds: chill. Walk-on laps.'], ['Busy', 'Crowds: busy (' + why + '). Get there early.'], ['Zoo', 'Crowds: a fucking zoo (' + why + '). First chair or don\'t bother.']][Math.min(lv, 2)];
+}
+function openRuns() { return D.resort ? D.resort.trails.filter(t => t.status === 'open') : null; }
+function ribbon(OR) {
+  const g = OR.filter(t => t.groomed !== 'No').map(t => t.name), u = OR.filter(t => t.groomed === 'No').map(t => t.name);
+  let s = "You're fucked. Have fun skiing the white ribbon of death (" + (g.length ? g.join(', ') : OR.map(t => t.name).join(', ')) + ').';
+  if (g.length && u.length) s += ' The only other open runs are ungroomed: ' + u.join(', ') + '.';
+  return s;
+}
+function skier(x) {
+  const b = x.b, out = [], night = x.k === 'ov';
+  const G = TL.filter(q => q.gday >= 0), i = G.indexOf(x), back = (n) => G.slice(Math.max(0, i - n), Math.max(0, i));
+  const L = liftsNow(), today = x.gday === 0 && !!L, hosed = today && !L.up.length;
+  const OR = today ? openRuns() : null, few = !!OR && OR.length > 0 && OR.length <= 4;
+  const lowOnly = hosed && !night, S = q => lowOnly ? (q.b.sv || 0) : (q.b.ss || 0), place = lowOnly ? " on what's open" : ' up top';
+  const recent = back(3).reduce((a, q) => a + S(q), 0), now = S(x), tot = now + recent;
+  const crust = back(8).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) && b.tv < 32;
+  const windy = back(3).concat([x]).some(q => q.b.g >= 25);
+  const T = lowOnly ? b.tv : b.ts, rainV = b.rv >= 0.02 && b.sv < 0.05, rainB = b.rb >= 0.02 && b.sb < 0.05;
+  let feel;
+  if (tot >= 6) {
+    feel = T <= 20 ? 'Holy shit. Blower pow' : T <= 27 ? 'Hell yes. Creamy pow' : T <= 31 ? 'Heavy pow, mashed potatoes by afternoon' : 'Cascade concrete, wet and grabby';
+    feel += ', ' + (tot >= 12 ? 'face-shot deep' : tot >= 8 ? 'boot-top' : 'shin-deep') + place + ' (' + sn(tot) + (now >= 0.3 && recent >= 0.3 ? ' storm total' : '') + ').';
+  } else if (tot >= 3) {
+    feel = 'Soft refresh, not a fucking dump. ' + sn(tot) + ' of ' + (T <= 20 ? 'light, dry' : T <= 27 ? 'creamy' : T <= 31 ? 'dense' : 'wet, sticky') + ' snow' + place + '.' + (crust ? ' A crust lurks underneath, so stay light on your edges.' : '');
+  } else if (tot >= 0.3) {
+    feel = crust ? 'Dust on crust. ' + sn(tot) + ' of fresh over a refrozen layer. Looks great, skis like a cheese grater where it\'s tracked. Fall and it\'ll take your ass off.' : (T <= 28 ? 'Hero snow. ' + sn(tot) + ' of fresh. Everybody skis like a damn pro today.' : sn(tot) + ' of dense fresh. Soft but sticky.');
+  } else if (b.tv > 34 || rainV) {
+    feel = b.cc >= 70 ? (hosed ? 'Mank. Warm, gray, and it sucks ass. Everything open is mashed potatoes turning to Slurpee.' : 'Mank. Warm and gray, so it\'s mashed potatoes up top and a Slurpee down low.') : "Corn cycle. Sleep in, the E–S faces aren't worth a damn until late morning.";
+  } else if (crust) {
+    feel = b.tv < 28 ? 'Firm and fast. The old rain crust is locked up like a hockey rink underneath, so sharpen your edges or eat shit.' : 'Refrozen crust. It may soften a bit on sunny faces.';
+  } else if (windy && T <= 26 && !hosed) {
+    feel = 'Wind buff and chalk on the ridges, packed powder on the groomers.';
+  } else feel = T <= 26 ? 'Packed powder and chalk. Groomers rip, so lay some fucking trenches.' : 'Packed and firm.';
+  if (tot >= 3 && !night) { const [pc, w] = dens(T); feel += ' Call it ~' + pc + '% water, ' + w + '.'; }
+  if (now >= 0.5 && i > 0) { const pv = G[i - 1], pT = lowOnly ? pv.b.tv : pv.b.ts;
+    if (crust && T < 32) feel += " Bond's shit: it's sitting on a rain crust, so it'll slide on anything steep.";
+    else if (S(pv) >= 0.5 && T > pT + 3) feel += ' Upside-down storm: warming as it snows, dense on top of light. Grabby as hell.';
+    else if (S(pv) >= 0.5 && T < pT - 3) feel += ' Right-side-up storm: cooling as it snows. The good stuff.'; }
+  if (night) {
+    if (now >= 0.3) out.push((now >= 6 ? 'Fuck yes. ' : '') + 'Overnight reload: ' + sn(now) + (T <= 20 ? ' of blower' : T <= 27 ? ' of creamy fresh' : ' of dense snow') + ' for first chair.');
+    else out.push(back(4).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) && b.tv < 31 ? 'Quiet night. Today\'s slop freezes into boilerplate by morning, so bring edges or bring excuses.' : 'Quiet night.');
+    return out.join(' ');
+  }
+  if (today && (!L.ch.length || (OR && !OR.length))) return feel + " Nothing's open. You're fucked. Wax your skis and sulk.";
+  out.push(feel);
+  if (few) { out.push((rainV ? "And it's about to piss on you. " : '') + ribbon(OR)); }
+  else if (rainV) out.push(hosed ? "You're fucked. " + (L.ch.length === 1 ? 'One chair' : 'Only ' + L.ch.join(' and ')) + ", nothing up high, and you're about to get pissed on. Lap it early, then hit the bar." : (feel.startsWith('Mank') ? 'Rain at the village and below.' : 'Rain at the village and below. Mank down low.') + (today ? ' Stay up on ' + L.up.join(' and ') + '.' : ' Stay high, if the upper lifts are open.'));
+  else if (rainB && !(today && !L.ch.includes('Stella Express'))) out.push('Rain at the Outback base. A soggy run-out.');
+  else if (b.fz > 4700) out.push('Snow below about ' + (Math.round(b.fz / 100) * 100).toLocaleString() + ' ft turns heavy' + (hosed ? ", and nothing open gets you above it." : '.'));
+  const day = D.report[x.gday];
+  if (today && !few) {
+    const pick = OR.slice().sort((a, c) => (c.groomed !== 'No') - (a.groomed !== 'No')).slice(0, 4).map(t => t.name + (t.groomed !== 'No' ? ' (groomed)' : ''));
+    out.push('Go: ' + pick.join(', ') + (L.ch.length ? ' off ' + L.ch.join(' and ') : '') + '.');
+  } else if (!today && day && !day.tie) { const best = (day.zones || [])[0];
+    if (best) out.push('Go: ' + ZN[best.id].name + (((D.report[0].zones || []).find(z => z.id === best.id) || {}).open_runs === 0 ? ', if it opens' : '') + '.'); }
+  const tr = day && day.transport;
+  if (b.g >= 40) out.push('Gusts near ' + f0(b.g) + ' mph. ' + (hosed ? 'Even ' + L.ch[0] + ' could go on wind hold.' : 'Wind holds are likely on Lakeview and Great Escape.'));
+  else if (b.g >= 28 && tr && tr.mag >= 60 && !hosed) out.push('Ridge wind is scouring the ' + cmp(tr.frm) + ' faces and loading pockets on the ' + cmp(tr.to) + '-facing lees.');
+  if (b.vt != null && b.vt < b.tv - 1) out.push(b.vlc >= 60 && b.cc < 60 ? "Inversion: town's socked in fog while you're in the sun. Gloat accordingly." : "Inversion: it's warmer up here than in town.");
+  if (b.cc < 50 && b.tv >= 30 && tot < 1 && !rainV) out.push('Sun clock: E faces soften around 10, S by 12:30, W after 2. Chase it clockwise.');
+  if (b.cc >= 85) out.push(today ? (OR.some(t => t.glades) ? "Flat light, so you can't see a thing. Hide in the trees." : "Flat light, so you can't see a thing. No trees open to hide in, so squint and pray you don't eat shit.") : "Flat light. Trees help, if they're open.");
+  return out.join(' ');
+}
+function detail(x) {
+  const box = $('bdet'); box.replaceChildren(); if (!x) return;
+  const b = x.b, h = el('div','bdh'); h.append(el('b', null, x.date + ' · ' + x.lab), el('span', null, x.hrs + ' PT'));
+  const G = TL.filter(q => q.gday >= 0), pi = G.indexOf(x);
+  const sum = el('p','bsum', skier(x));
+  const lv = el('div','blv');
+  for (const [nm, ft, sk, tk, rk] of [["Summit","6,389 ft","ss","ts",null],["Village","4,700 ft","sv","tv","rv"],["Base","Outback 3,960 ft","sb","tb","rb"]]) {
+    const L = el('div','bl'), n = el('span','nm', nm); n.append(el('small', null, ft)); L.append(n);
+    const v = el('span','bv'); if (rk && b[rk] >= 0.02 && b[sk] < 0.05) { v.textContent = b[rk].toFixed(2) + '″ rain'; v.classList.add('rn'); } else v.textContent = sn(b[sk]);
+    L.append(v, el('span', 'bt' + (b[tk] > 32 ? ' warm' : ''), f0(b[tk]) + '°')); if (b[sk] >= 0.5) { const [pc, w] = dens(b[tk]); L.append(el('small','bn dn2', '~' + pc + '% · ' + w)); } lv.append(L);
+  }
+  const ms = Object.entries(b.models), nm = ms.length;
+  // rain agreement note on the cards
+  [['rv','sv',1],['rb','sb',2]].forEach(([rk, sk, idx]) => { const n = ms.filter(([, v]) => v[rk] >= 0.02 && v[sk] < 0.05).length;
+    if (n && !(b[rk] >= 0.02 && b[sk] < 0.05)) lv.children[idx].append(el('small','bn', n + ' of ' + nm + ' models: rain')); });
+  const ft = el('p','bft'); ft.append('Freezing level ', el('b', null, fz(b.fz)), '  ·  Summit gust ', el('b', null, f0(b.g) + ' mph'));
+  const mk = (title, cols, cell, medCell) => {
+    const w = el('div','mtw'), t = el('table','mt'), th = el('thead'), hr = el('tr'); hr.append(el('th', null, title)); cols.forEach(c => hr.append(el('th', null, c))); th.append(hr); t.append(th);
+    const bd = el('tbody'), mr = el('tr','med'); mr.append(el('td', null, 'Median')); medCell.forEach(c => mr.append(c)); bd.append(mr);
+    for (const [m, v] of ms) { const rr = el('tr'); rr.append(el('td', null, m)); cell(v).forEach(c => rr.append(c)); bd.append(rr); }
+    t.append(bd); w.append(t); return w; };
+  const snowTd = (s, rn) => rn != null && rn >= 0.02 && s < 0.05 ? el('td','rn', 'rain') : el('td', s >= 0.05 ? 'sn' : 'z', s >= 0.05 ? sn(s) : '–');
+  const tmpTd = (v) => el('td', v > 32 ? 'rn' : null, f0(v) + '°');
+  const g = el('div','mgrid');
+  g.append(mk('Snow', ['Summit','Village','Base'], v => [snowTd(v.ss), snowTd(v.sv, v.rv), snowTd(v.sb, v.rb)], [snowTd(b.ss), snowTd(b.sv, b.rv), snowTd(b.sb, b.rb)]));
+  g.append(mk('Temp', ['Summit','Village','Base'], v => [tmpTd(v.ts), tmpTd(v.tv), tmpTd(v.tb)], [tmpTd(b.ts), tmpTd(b.tv), tmpTd(b.tb)]));
+  const fk = v => v == null ? '—' : (Math.round(v / 100) / 10).toFixed(1) + 'k';
+  g.append(mk('Freezing & wind', ['Level','Gust'], v => [el('td', v.fz > 4700 ? 'rn' : null, fk(v.fz)), el('td', v.g >= 40 ? 'rn' : null, f0(v.g))], [el('td', b.fz > 4700 ? 'rn' : null, fk(b.fz)), el('td', b.g >= 40 ? 'rn' : null, f0(b.g))]));
+  let note = '';
+  if (nm >= 3) { const vals = ms.map(([, v]) => v.ss).sort((a, c) => a - c), med = vals[Math.floor(vals.length / 2)], far = ms.reduce((a, c) => Math.abs(c[1].ss - med) > Math.abs(a[1].ss - med) ? c : a);
+    if (Math.abs(far[1].ss - med) >= 0.5) note = 'Outlier: ' + far[0] + ' has ' + sn(far[1].ss) + ' on the summit, vs ' + sn(med) + ' median.'; }
+  const nerd = el('details','nerd'), ns = el('summary', null, 'Model breakdown, for weather nerds'); nerd.append(ns, g);
+  box.append(h, sum, lv, ft, nerd); nerd.append(el('p','note', 'Snow in inches, temps in °F, freezing level in thousands of feet, gusts in mph at the summit. Orange is rain, above freezing, freezing level over the village, or gusts of 40+.' + (note ? ' ' + note : '')));
+}
+function snowCell(b) {
+  const td = el('td');
+  [["sb","rb"],["sv","rv"],["ss",null]].forEach(([k, rk], i) => {
+    if (i) td.append(el('small', null, " · "));
+    if (rk && b[rk] >= 0.02 && b[k] < 0.05) td.append(el('span','rain', b[rk].toFixed(2) + "″ rain"));
+    else td.append(sn(b[k]));
+  });
+  return td;
+}
+function tempCell(b) { return el('td', null, [b.tb, b.tv, b.ts].map(x => f0(x) + "°").join(" · ")); }
+function render() {
+  const r = D.report[sel];
+  board.querySelectorAll('.tile').forEach((b, i) => b.setAttribute('aria-pressed', i === sel));
+  $('dtitle').textContent = r.label;
+  $('dverdict').textContent = r.verdict; $('dverdict').className = 'vd ' + VC[r.verdict];
+  $('dconf').textContent = r.conf + " confidence · " + sn(r.tmed) + " model median, overnight plus day";
+  const cw = crowd(r.day, r.tmed); $('dflags').replaceChildren(...r.flags.map(f => el('li', null, f)), Object.assign(el('li', 'crowd c' + cw[0], cw[1])));
+  $('tips').replaceChildren(...(r.tips.length ? r.tips : ["Nothing special. Ski what's groomed and enjoy it."]).map(t => el('li', null, t)));
+  const t = r.transport;
+  $('windline').textContent = t && t.mag >= 20 ? `Ridge-level winds out of the ${cmp(t.frm)}, pushing snow toward ${cmp(t.to)}-facing slopes.` : "Light winds. Not much snow is moving around.";
+  drawMap(r);
+}
+
+function avy() {
+  const A = D.avy, box = $('avy');
+  if (!A) { box.textContent = "The IPAC forecast didn't load on this run. Check idahopanhandleavalanche.org."; return; }
+  const lvl = {"Low":1,"Moderate":2,"Considerable":3,"High":4,"Extreme":5};
+  { const cur = A.danger.current || {}, top = ["upper","middle","lower"].reduce((a, b) => (lvl[cur[b]]||0) > (lvl[cur[a]]||0) ? b : a);
+    if (cur[top]) { const h = $('avyhead'); h.className = 'c d' + (lvl[cur[top]]||0); h.textContent = cur[top] + ' ' + {upper:'above',middle:'near',lower:'below'}[top] + ' treeline'; } }
+  const wrap = el('div','avy'), left = el('div');
+  const dg = el('div','dg'); dg.append(el('span'), el('b',null,'Today'), el('b',null,'Tomorrow'));
+  for (const band of ["upper","middle","lower"]) {
+    dg.append(el('span', null, {upper:"Above treeline",middle:"Near treeline",lower:"Below treeline"}[band]));
+    for (const d of ["current","tomorrow"]) { const v = (A.danger[d]||{})[band] || "No rating"; dg.append(el('span','c d' + (lvl[v]||0), v)); }
+  }
+  left.append(dg);
+  const p = el('p'); p.textContent = A.bottom; left.append(p);
+  const a = el('a', null, "Read the full IPAC forecast"); a.href = A.link; const lp = el('p','links'); lp.append(a); left.append(lp);
+  const right = el('div'); right.append(el('b', null, "Avalanche problems"));
+  const grid = el('div','probs');
+  for (const pr of A.problems) {
+    const c = el('div','prob'); c.append(el('div','zn',pr.name), el('div','zl', "Likelihood: " + (pr.likelihood||"?") + " · Size " + (pr.size||[]).join("–")));
+    c.append(rose(pr.location));
+    if (pr.discussion) { const d = el('details'); d.append(el('summary', null, 'Details'), el('p','note', pr.discussion)); c.append(d); }
+    grid.append(c);
+  }
+  right.append(grid); wrap.append(left, right); box.replaceChildren(wrap);
+}
+function rose(locs) {
+  const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns,'svg'); s.setAttribute('viewBox','-60 -60 120 120');
+  const names = ["north","northeast","east","southeast","south","southwest","west","northwest"], R = {upper:[0,18], middle:[18,36], lower:[36,54]};
+  s.setAttribute('role','img'); s.setAttribute('aria-label','Aspects and elevations: ' + locs.join(', '));
+  let h = '';
+  names.forEach((n, i) => { const a0 = (i*45-22.5-90)*Math.PI/180, a1 = (i*45+22.5-90)*Math.PI/180;
+    for (const band in R) { const [r0,r1] = R[band], on = locs.includes(n + " " + band);
+      const pt = (r,a) => `${(r*Math.cos(a)).toFixed(1)} ${(r*Math.sin(a)).toFixed(1)}`;
+      h += `<path d="M${pt(r0,a0)} L${pt(r1,a0)} A${r1} ${r1} 0 0 1 ${pt(r1,a1)} L${pt(r0,a1)} ${r0?`A${r0} ${r0} 0 0 0 ${pt(r0,a0)}`:''}Z" fill="${on?'#f7941e':'var(--line)'}" stroke="var(--card)" stroke-width="1"/>`; } });
+  h += `<text x="0" y="-55" text-anchor="middle" font-size="9" fill="var(--mut)">N</text>`;
+  s.innerHTML = h; return s;
+}
+function nws() {
+  if (D.afd_key.length) { $('afd').append(el('b', null, "Spokane forecast discussion, key messages")); const u = el('ul'); D.afd_key.forEach(k => u.append(el('li', null, k))); $('afd').append(u); }
+  D.nws.forEach(p => { const li = el('li'); li.append(el('b', null, p.name + ": "), p.text); $('nws').append(li); });
+}
+function cams() {
+  D.cams.forEach(c => { const li = el('li'), a = el('a'); a.href = c.url; a.target = "_blank"; a.rel = "noopener";
+    const t = el('span', null, c.title.replace(/^Cam \d+: /, '')); if (c.zone) t.append(el('small', null, "Shows: " + ZN[c.zone].name)); a.append(t); li.append(a); $('cams').append(li); });
+}
+const DIFF = {"Easy":"easy","Intermediate":"int","Difficult":"adv","Expert":"exp","Terrain Park":"park"};
+function diffIcon(d) {
+  const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns,'svg'); s.setAttribute('viewBox','0 0 20 20'); s.setAttribute('class','df'); s.setAttribute('role','img'); s.setAttribute('aria-label', d || 'Unrated');
+  const k = DIFF[d];
+  s.innerHTML = k === 'easy' ? '<circle cx="10" cy="10" r="8" fill="#16a34a"/>' : k === 'int' ? '<rect x="2.5" y="2.5" width="15" height="15" fill="#2563eb"/>' : k === 'adv' ? '<path d="M10 1 L19 10 L10 19 L1 10Z" fill="currentColor"/>' : k === 'exp' ? '<path d="M5.5 3 L10 10 L5.5 17 L1 10Z M14.5 3 L19 10 L14.5 17 L10 10Z" fill="currentColor"/>' : '<rect x="2" y="5" width="16" height="10" rx="5" fill="#f97316"/>';
+  return s;
+}
+let runFilter = 'all', runQuery = '', runChair = 'all';
+function liftsSec() {
+  const R = D.resort;
+  if (!R) { $('lgfail').hidden = false; return; }
+  $('lgupd').textContent = 'Resort feed, updated ' + (R.updated ? new Date(R.updated).toLocaleString('en-US', {timeZone:'America/Los_Angeles', weekday:'short', hour:'numeric', minute:'2-digit'}) + ' PT' : '');
+  const ul = $('lifts'); ul.replaceChildren();
+  const toMin = h => { const m = /(\d+):(\d+)\s*(AM|PM)/.exec(h || ''); return m ? (+m[1] % 12 + (m[3] === 'PM' ? 12 : 0)) * 60 + +m[2] : 9e9; };
+  const ord = R.lifts.filter(l => (l.status === 'open' || l.status === 'scheduled') && l.hours).sort((a, b) => toMin(a.hours) - toMin(b.hours));
+  $('liftorder').textContent = ord.length ? 'Opening order: ' + ord.map(l => l.name + ' ' + l.hours.split('–')[0].replace(':00', '').replace(' ', '')).join(', ') + '. The feed has no rope-drop times, so watch the resort\'s socials for those.' : '';
+  for (const l of R.lifts) { const li = el('li'), dt = el('span','dot ' + sCls(l.status)), nb = el('button','lbtn', l.name); nb.type = 'button'; nb.setAttribute('aria-pressed', runChair === l.name); nb.addEventListener('click', () => { runChair = runChair === l.name ? 'all' : l.name; liftsSec(); }); li.append(dt, nb, el('span','st', sTxt(l))); const H = D.logs && D.logs.holds && D.logs.holds[l.name]; if (H && H.windy >= 3) li.append(el('small','wh', 'Closed ' + H.closed_windy + ' of ' + H.windy + ' windy days')); ul.append(li); }
+  $('srep').textContent = R.report || 'No report text today.';
+  const ch = $('chips'); ch.replaceChildren();
+  const chairs = R.lifts.map(l => l.name).filter(n => R.trails.some(t => t.chair === n));
+  const sel1 = el('select','dash-sel'); sel1.setAttribute('aria-label','Chair');
+  sel1.append(new Option('All chairs', 'all'), ...chairs.map(n => { const l = R.lifts.find(x => x.name === n); return new Option(n + (l ? ' (' + (l.status === 'scheduled' ? 'scheduled' : l.status) + ')' : ''), n); }));
+  sel1.value = runChair; sel1.addEventListener('change', () => { runChair = sel1.value; liftsSec(); });
+  ch.append(sel1);
+  for (const [k, t] of [['all','All'],['open','Open'],['closed','Closed'],['groomed','Groomed'],['ungroomed','Not groomed']]) { const b = el('button','chip', t); b.type = 'button'; b.setAttribute('aria-pressed', runFilter === k); b.addEventListener('click', () => { runFilter = k; liftsSec(); }); ch.append(b); }
+  const list = $('runs'); list.replaceChildren();
+  const q = runQuery.toLowerCase();
+  const rows = R.trails.filter(t => (runChair === 'all' || t.chair === runChair) && (runFilter === 'all' || (runFilter === 'open' && t.status === 'open') || (runFilter === 'closed' && t.status !== 'open') || (runFilter === 'groomed' && t.groomed !== 'No') || (runFilter === 'ungroomed' && t.groomed === 'No')) && (!q || t.name.toLowerCase().includes(q)))
+    .sort((a, b) => (b.status === 'open') - (a.status === 'open') || (b.groomed !== 'No') - (a.groomed !== 'No') || a.name.localeCompare(b.name));
+  for (const t of rows) {
+    const li = el('li', t.status === 'open' ? null : 'closed'), nm = el('div','rn2', t.name);
+    nm.append(el('small', null, [t.chair || t.area, t.zone && ZN[t.zone] && ZN[t.zone].name !== t.area ? ZN[t.zone].name : null, t.glades ? 'glades' : null, t.moguls ? 'moguls' : null, (D.logs && D.logs.since && t.groomed === 'No' && D.logs.since[t.name] >= 1) ? D.logs.since[t.name] + '″ since last groom' : null].filter(Boolean).join(' · ')));
+    const bd = el('div','badges'); bd.append(el('span','bd' + (t.status === 'open' ? ' op' : ''), t.status === 'open' ? 'Open' : 'Closed'));
+    if (t.groomed !== 'No') bd.append(el('span','bd gr', t.groomed === 'Yes' ? 'Groomed' : 'Groomed ' + t.groomed));
+    li.append(diffIcon(t.diff), nm, bd); list.append(li);
+  }
+  if (!rows.length) list.append(el('li', null, 'No runs match.'));
+}
+$('search').addEventListener('input', (e) => { runQuery = e.target.value; liftsSec(); });
+function nowStrip() {
+  const R = D.resort; if (!R) return;
+  const box = $('now'), o = R.obs || {}, S = o.summit || {}, V = o.village || {}, sv = (R.snow || {}).village || {}, ss = (R.snow || {}).summit || {};
+  const open = R.lifts.filter(l => l.status === 'open' || l.status === 'scheduled').length;
+  const wind = w => w.WindStrengthMph == null ? '–' : (w.WindDirection || '') + ' ' + w.WindStrengthMph + ' mph';
+  const gust = w => w.WindGustsMph == null ? null : 'gusts ' + w.WindGustsMph;
+  const inch = v => v == null || v === '' ? '–' : v + '″';
+  const ob = S.FeedSavedTime || V.FeedSavedTime;
+  const hd = el('div','nh'); hd.append(el('h2', null, 'Right now'), el('span', null, ob ? 'Resort sensors, ' + new Date(ob).toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit', timeZone:'America/Los_Angeles'}) + ' PT' : 'Resort report'));
+  const t = el('table'), th = el('thead'), hr = el('tr'); hr.append(el('th'), el('th', null, 'Summit'), el('th', null, 'Village')); th.append(hr); t.append(th);
+  const tb = el('tbody');
+  const row = (k, a, b, as, bs) => { const tr = el('tr'), x = el('td'), y = el('td'); x.append(a); if (as) x.append(el('small', null, as)); y.append(b); if (bs) y.append(el('small', null, bs)); tr.append(el('th', null, k), x, y); tb.append(tr); };
+  row('Temp', S.TemperatureF != null ? S.TemperatureF + '°' : '–', V.TemperatureF != null ? V.TemperatureF + '°' : '–');
+  row('Wind', wind(S), wind(V), gust(S), gust(V));
+  row('New snow', inch(ss.Last24HoursIn), inch(sv.Last24HoursIn), '24 h · ' + inch(ss.Last48HoursIn) + ' in 48 h', '24 h · ' + inch(sv.Last48HoursIn) + ' in 48 h');
+  row('Snow depth', inch(ss.BaseIn), inch(sv.BaseIn));
+  t.append(tb);
+  const nf = el('div','nf'), chip = (lab, v) => { if (!v) return; const c = el('span'); c.append(lab + ' ', el('b', null, v)); nf.append(c); };
+  chip('Lifts', open + ' of ' + R.lifts.length);
+  chip('Surface', R.surface ? R.surface.toLowerCase() : null);
+  chip('Terrain', R.open_acres ? R.open_acres + ' of ' + Number(R.total_acres).toLocaleString() + ' acres' : null);
+  chip('Season', R.season_in ? R.season_in + '″' : null);
+  const P = D.snowpack, sp = [];
+  if (P && P.pct != null) {
+    const v = P.pct < 60 ? 'Thin as hell. Rocks are lurking, ski like you own your bases.' : P.pct < 85 ? 'Below normal. Watch for sharks in the low-tide spots.' :
+      P.pct <= 115 ? 'Right about normal. Carry on.' : P.pct <= 140 ? 'Above normal. Fat base, send it.' : 'Stupid deep year. Bow down.';
+    const p = el('p','spk'); p.append(el('b', null, 'Snowpack ' + P.pct + '% of normal. '), v + ' ',
+      el('small', null, `${P.swe}″ of water vs ${P.median}″ median (1991–2020), ${P.depth != null ? P.depth + '″ deep, ' : ''}${P.wk >= 0 ? '+' : ''}${P.wk}″ water this week. Schweitzer Basin SNOTEL.`));
+    sp.push(p);
+  }
+  box.replaceChildren(hd, t, nf, ...sp); box.hidden = false;
+}
+let smSel = 'total';
+function snowMaps() {
+  const M = D.snowmaps || []; const sec = $('maps-sec'); if (!M.length) { sec.hidden = true; return; }
+  const days = M.filter(m => /^d\d$/.test(m.id) || m.id === 'total'), models = M.filter(m => m.id.startsWith('total-'));
+  const t = $('smtabs'); t.replaceChildren();
+  for (const m of days) { const b = el('button','tab', m.id === 'total' ? '5-day total' : m.label); b.type = 'button'; b.setAttribute('role','tab'); b.setAttribute('aria-selected', smSel === m.id || (m.id === 'total' && smSel.startsWith('total'))); b.addEventListener('click', () => { smSel = m.id; snowMaps(); }); t.append(b); }
+  const mm = $('smmodels'); mm.replaceChildren(); mm.hidden = !smSel.startsWith('total');
+  if (!mm.hidden) { const mk = (id, lab) => { const b = el('button','chip', lab); b.type = 'button'; b.setAttribute('aria-pressed', smSel === id); b.addEventListener('click', () => { smSel = id; snowMaps(); }); mm.append(b); };
+    mk('total', 'Median'); models.forEach(m => mk(m.id, m.label)); }
+  const cur = M.find(m => m.id === smSel) || M[0]; $('smimg').src = cur.file + '?v=' + encodeURIComponent(D.generated); $('smimg').alt = 'Snowfall map: ' + cur.label;
+}
+buildBoard(); lede(); render(); grid5(); jump(false); stoke(); sick(); scorecard(); snowMaps(); avy(); nws(); cams(); liftsSec(); nowStrip();
+setInterval(() => { const s = $('gscroll'), keep = s.scrollLeft; render(); grid5(); s.scrollLeft = keep; }, 5 * 60e3);
+}
+</script></body></html>'''
