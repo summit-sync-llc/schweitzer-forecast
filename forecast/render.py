@@ -436,11 +436,20 @@ function stokeScore(i) {
   // Crowds: today trusts the resort's parking lots; other days go by the calendar.
   const lots = isToday && D.resort && D.resort.parking ? D.resort.parking : [];
   const full = lots.filter(l => l.status === 'full').length, nearly = lots.filter(l => /nearly/.test(l.status)).length;
-  if (isToday && (full || nearly)) { s -= full ? 1.5 : 1; why2.push(full ? full + ' parking lot' + (full > 1 ? 's' : '') + ' full' : 'parking nearly full'); }
+  if (isToday && (full || nearly)) { s -= full ? 1 : 0.5; why2.push(full ? full + ' parking lot' + (full > 1 ? 's' : '') + ' full' : 'parking nearly full'); }
   else { const cw = crowd(r.day, snow)[0]; if (cw === 'Zoo') { s -= 1; why2.push('zoo crowds'); } else if (cw === 'Busy') { s -= 0.5; why2.push('weekend crowds'); } }
+  // Sky: bluebird lifts a so-so day (it's still a nice day out), flat light drags one down. It can't rescue a firm, crowded day past 3.
+  const DB = ['AM','Mid','PM'].map(k => r.blocks[k]).filter(Boolean), ccs = DB.map(b => b.cc).filter(v => v != null).sort((a, b) => a - b);
+  const ccm = ccs.length ? ccs[Math.floor(ccs.length / 2)] : null, skyObs = isToday ? String(((D.resort.obs || {}).summit || {}).Skies || '') : '';
+  const blue = (isToday && /sunny|clear/i.test(skyObs) && !/partly|mostly cloudy/i.test(skyObs)) || (ccm != null && ccm < 30);
+  const dragged = firmRisk && snow < 3;
+  let skyCap = 10;
+  if (blue && gust < 30) { s += 2; why2.push('bluebird'); if (dragged) skyCap = 3; }
+  else if (ccm != null && ccm < 50 && !rain) s += 0.5;
+  else if (ccm != null && ccm >= 85 && snow < 2) { s -= 0.5; why2.push('flat light'); }
   const P = D.snowpack;
   if (P && P.pct != null) { if (P.pct < 60) { s -= 0.5; if (isToday) why2.push('thin snowpack'); } else if (P.pct > 120) s += 0.5; }
-  s = Math.max(OR && OR.length ? 1 : 0, Math.min(cap, Math.round(s)));
+  s = Math.max(why === 'couch' ? 0 : 1, Math.min(cap, Math.round(dragged && blue ? Math.min(s, skyCap) : s)));
   if (why === 'couch') why2.splice(0, why2.length, 'nothing open');
   if (TR && isToday && cap < 10 && why !== 'couch' && why !== 'ribbon') why2.push('terrain caps today at ' + cap);
   const line = sayIt(why === 'couch' ? 'couch' : why === 'ribbon' ? (rain ? 'ribbonRain' : 'ribbon') :
