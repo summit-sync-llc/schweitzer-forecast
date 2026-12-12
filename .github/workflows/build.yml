@@ -1,20 +1,21 @@
 name: Build and deploy forecast
 on:
   schedule:
-    - cron: "3,33 * * * *"   # every 30 min (GitHub may start these a few minutes late)
+    - cron: "3,33 * * * *"   # backup only: GitHub's scheduler skips most of these on this repo. The "next" job below keeps the 30-min cadence.
   workflow_dispatch: {}
   push:
     branches: [main]
     paths: ["forecast/**", "static/**", ".github/workflows/**"]
 permissions:
   contents: write   # commit scorecard/log state back and publish the gh-pages branch
-concurrency:
-  group: forecast
-  cancel-in-progress: false
+  actions: write    # the "next" job dispatches the following run
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    concurrency:
+      group: forecast
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -67,3 +68,26 @@ jobs:
           git config user.email "forecast-bot@users.noreply.github.com"
           git add -A && git commit -qm "Forecast $(date -u +%FT%TZ)"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+
+  # Self-scheduling: wait for the next :03/:33 slot, then dispatch the next run. Only one of these is ever alive:
+  # a newer run's "next" job cancels the older one, so pushes and manual runs can't fork extra chains.
+  # Runs even if the build failed, so one bad build doesn't stop the refreshes.
+  next:
+    needs: build
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: forecast-next
+      cancel-in-progress: true
+    steps:
+      - name: Wait for the next slot
+        run: |
+          now=$(date -u +%s); m=$(( (now / 60) % 60 ))
+          if [ $m -lt 3 ]; then t=3; elif [ $m -lt 33 ]; then t=33; else t=63; fi
+          wait=$(( (t - m) * 60 - now % 60 ))
+          [ $wait -lt 120 ] && wait=$(( wait + 1800 ))
+          echo "sleeping ${wait}s"; sleep $wait
+      - name: Dispatch the next build
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/build.yml/dispatches" -f ref=main

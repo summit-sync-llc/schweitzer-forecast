@@ -28,3 +28,10 @@ The lift/grooming feed key defaults to the one schweitzer.com publishes in its o
 ## Rollback
 
 Delete the `ski` CNAME record and disable the workflow. The VEXO app is never involved.
+
+## Refresh cadence
+
+GitHub's own `schedule` trigger skips most runs on this repo (one fired in the first 18 hours), so each run ends with a
+`next` job that sleeps until the next :03/:33 slot and dispatches the following build. Only one `next` job is alive at a
+time (newer cancels older). To stop the refreshes, disable the workflow in the Actions tab; cancelling a single run
+won't stop the chain.
