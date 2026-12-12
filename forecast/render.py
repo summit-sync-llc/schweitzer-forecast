@@ -391,11 +391,23 @@ function stokeScore(i) {
   const BL = [r.ov, ...['AM','Mid','PM'].map(k => r.blocks[k])].filter(Boolean), why2 = [];
   const hosed = L && !L.up.length;
   let snow = BL.reduce((a, b) => a + (hosed ? b.sv : b.ss), 0);
-  // Today: the resort's measured overnight snow beats the model's guess for the overnight block.
-  if (isToday && D.resort.snow && String(D.resort.updated || '').slice(0, 10) === r.day) {
-    const ob = parseFloat(((hosed ? D.resort.snow.village : D.resort.snow.summit) || {}).Last24HoursIn);
-    if (!isNaN(ob)) { snow = snow - (r.ov ? (hosed ? r.ov.sv : r.ov.ss) : 0) + ob; why2.push(ob + '″ measured overnight, ' + sn(snow) + ' all day'); }
+  // Today: what actually fell overnight. Trust the resort's "since lifts closed" stake first; fall back to its 24 h number
+  // only when the models or the village stake back it up (the summit 24 h number goes stale and counts wind-blown snow).
+  let ob = null;
+  if (isToday && D.resort.snow) {
+    const num = v => (v == null || v === '' || v === '--' || isNaN(+v)) ? null : +v;
+    const SA = (hosed ? D.resort.snow.village : D.resort.snow.summit) || {}, VA = D.resort.snow.village || {};
+    const modelOv = r.ov ? (hosed ? r.ov.sv : r.ov.ss) : 0, v24 = num(VA.Last24HoursIn) || 0, l24 = num(SA.Last24HoursIn);
+    const slcIn = num(SA.SinceLiftsClosedIn), slcCm = num(SA.SinceLiftsClosedCm), rp0 = TR && TR.rep;
+    const backed = modelOv >= 0.5 || v24 >= 1 || (rp0 && rp0.pow);
+    if (slcIn != null) ob = slcIn;
+    else if (slcCm != null && !(slcCm === 0 && backed && l24)) ob = Math.round(slcCm / 2.54 * 10) / 10;
+    else if (l24 != null) ob = backed ? l24 : 0;
+    if (ob != null) { snow = snow - modelOv + ob; why2.push(ob >= 0.3 ? ob + '″ new overnight (resort stake)' : 'no new snow overnight'); }
   }
+  // Surface: a thaw or rain in the last 48 h with nothing new on top skis like boilerplate.
+  const P48 = D.past48, thaw = !!P48 && (P48.tvmax > 33 || P48.rv > 0.05);
+  const firmRisk = (isToday ? (thaw || (TR && TR.rep && TR.rep.firm)) : (i <= 2 && thaw && D.report.slice(1, i + 1).every(q => (q.tmed || 0) < 3)));
   const rain = ['AM','Mid','PM'].some(k => r.blocks[k] && r.blocks[k].rv >= 0.03 && r.blocks[k].sv < 0.05);
   let gust = Math.max(...BL.map(b => b.g || 0));
   if (isToday) { const og = ((D.resort.obs || {}).summit || {}).WindGustsMph; if (og != null && L.up.length) gust = Math.max(gust, +og); }
@@ -414,12 +426,18 @@ function stokeScore(i) {
       why2.push(OR.length + ' runs, ' + (TR.acres ? TR.acres.toLocaleString() + ' of ' + TR.total.toLocaleString() + ' acres' : Math.round(TR.frac * 100) + '% of the mountain'));
       const rp = TR.rep;
       if (rp && rp.named.length) { s += 0.5; why2.push('fresh terrain just opened'); }
-      if (rp && rp.firm && snow < 3) { s -= 0.5; why2.push('patrol says crunchy'); }
       if (rp && rp.buff) s += 0.25;
       if (OR.length && !TR.groomed && snow < 2) { s -= 0.5; why2.push('nothing groomed'); }
       if (TR.holds.length) { s -= 0.5; why2.push(TR.holds.join(', ') + ' on hold'); }
     }
   }
+  if (firmRisk && snow < 3) { s -= 1; why2.push(isToday ? 'boilerplate (thaw or rain, nothing new on top)' : 'still firm from the thaw'); }
+  else if (isToday && ob != null && ob < 0.3 && snow < 1) { s -= 0.5; }
+  // Crowds: today trusts the resort's parking lots; other days go by the calendar.
+  const lots = isToday && D.resort && D.resort.parking ? D.resort.parking : [];
+  const full = lots.filter(l => l.status === 'full').length, nearly = lots.filter(l => /nearly/.test(l.status)).length;
+  if (isToday && (full || nearly)) { s -= full ? 1.5 : 1; why2.push(full ? full + ' parking lot' + (full > 1 ? 's' : '') + ' full' : 'parking nearly full'); }
+  else { const cw = crowd(r.day, snow)[0]; if (cw === 'Zoo') { s -= 1; why2.push('zoo crowds'); } else if (cw === 'Busy') { s -= 0.5; why2.push('weekend crowds'); } }
   const P = D.snowpack;
   if (P && P.pct != null) { if (P.pct < 60) { s -= 0.5; if (isToday) why2.push('thin snowpack'); } else if (P.pct > 120) s += 0.5; }
   s = Math.max(OR && OR.length ? 1 : 0, Math.min(cap, Math.round(s)));
@@ -725,7 +743,7 @@ function skier(x) {
   const OR = today ? openRuns() : null, few = !!OR && OR.length > 0 && OR.length <= 4;
   const lowOnly = hosed && !night, S = q => lowOnly ? (q.b.sv || 0) : (q.b.ss || 0), place = lowOnly ? " on what's open" : ' up top';
   const recent = back(3).reduce((a, q) => a + S(q), 0), now = S(x), tot = now + recent;
-  const crust = back(8).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) && b.tv < 32;
+  const P48 = D.past48, crust = (back(8).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) || (i < 6 && !!P48 && (P48.tvmax > 33 || P48.rv > 0.05) && back(8).reduce((a, q) => a + (q.b.ss || 0), 0) < 3)) && b.tv < 32;
   const windy = back(3).concat([x]).some(q => q.b.g >= 25);
   const T = lowOnly ? b.tv : b.ts, rainV = b.rv >= 0.02 && b.sv < 0.05, rainB = b.rb >= 0.02 && b.sb < 0.05;
   let feel;

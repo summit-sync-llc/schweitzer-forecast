@@ -269,8 +269,9 @@ try:
     resort = dict(status=f.get("OperatingStatus"), updated=sr.get("LastUpdate"), report=re.sub(r"\s+", " ", H_.unescape(re.sub(r"<[^>]+>", " ", sr.get("Report") or ""))).strip(),
                   surface=clean(sr.get("BaseConditions")), storm_in=clean(sr.get("StormTotalIn")), season_in=clean(sr.get("SeasonTotalIn")),
                   base_range=clean(sr.get("SnowBaseRangeIn")), open_acres=clean(sr.get("OpenTerrainAcres")), total_acres=clean(sr.get("TotalTerrainAcres")),
-                  snow={k: {kk: clean((sr.get(src) or {}).get(kk)) for kk in ["SinceLiftsClosedIn", "Last24HoursIn", "Last48HoursIn", "Last7DaysIn", "BaseIn"]} for k, src in [("village", "BaseArea"), ("summit", "SummitArea")]},
+                  snow={k: {kk: clean((sr.get(src) or {}).get(kk)) for kk in ["SinceLiftsClosedIn", "SinceLiftsClosedCm", "Last24HoursIn", "Last48HoursIn", "Last72HoursIn", "Last7DaysIn", "BaseIn"]} for k, src in [("village", "BaseArea"), ("summit", "SummitArea")]},
                   grooming_active=sr.get("GroomingActive"),
+                  parking=[dict(name=p.get("Name"), status=(p.get("StatusEnglish") or "").lower()) for p in f.get("ParkingLots", []) if p.get("Name")],
                   obs=dict(village=obs("Base"), summit=obs("Summit")), lifts=lifts, trails=trails)
 except Exception: errors.append("Schweitzer lift and grooming feed")
 if resort and report:
@@ -353,7 +354,30 @@ try:
 except Exception:
     errors.append("SNOTEL snowpack")
 
-data = dict(snowpack=snowpack, alert=alert_, score=score_, logs=logs_, snowmaps=snowmaps, resort=resort, cams=cams, generated=now.isoformat(), generated_label=now.strftime("%a %b %-d, %-I:%M %p PT"), report=report, zones=ZONES,
+# Last 48 h before 6 AM today (from past_days=2): what the surface has actually been through.
+def past48():
+    keys = []
+    for h in range(48):
+        t = datetime.datetime.combine(today, datetime.time(6)) - datetime.timedelta(hours=48 - h)
+        k = t.strftime("%Y-%m-%dT%H:00")
+        if k in T: keys.append(T.index(k))
+    if len(keys) < 24: return None
+    def med_series(loc, var):
+        out = []
+        for i in keys:
+            v = [series(loc, var, m)[i] for m, _ in MODELS if series(loc, var, m) and series(loc, var, m)[i] is not None]
+            out.append(st.median(v) if v else None)
+        return [x for x in out if x is not None]
+    ss, sv, rv = med_series("summit", "snowfall"), med_series("village", "snowfall"), med_series("village", "rain")
+    tv, ts = med_series("village", "temperature_2m"), med_series("summit", "temperature_2m")
+    if not tv or not ts: return None
+    return dict(ss=round(sum(ss), 2), sv=round(sum(sv), 2), rv=round(sum(rv), 2), tvmax=round(max(tv), 1), tsmax=round(max(ts), 1))
+try:
+    past = past48()
+except Exception:
+    past = None
+
+data = dict(past48=past, snowpack=snowpack, alert=alert_, score=score_, logs=logs_, snowmaps=snowmaps, resort=resort, cams=cams, generated=now.isoformat(), generated_label=now.strftime("%a %b %-d, %-I:%M %p PT"), report=report, zones=ZONES,
             nws=nws_periods, alerts=alerts, afd_key=afd_key, afd_time=afd_time, avy=avy, errors=errors,
             grooming_link="https://www.schweitzer.com/mountain-info/mountain-report")
 json.dump(data, open(os.path.join(OUT, "latest.json"), "w"), default=str)
