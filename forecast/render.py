@@ -374,7 +374,10 @@ function reportInfo() {
   const first = ups[0] || ['', txt], body = first[1].split(/Mountain Deals:/i)[0].trim(), main = txt.split(/Mountain Deals:/i)[0].toLowerCase();
   const base = n => n.replace(/\s*\((lower|middle|upper)\)$/i, ''), openN = [...new Set(R.trails.filter(t => t.status === 'open').map(t => base(t.name)))];
   const named = /open/i.test(body) ? openN.filter(n => n.length > 3 && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\']/g, '.') + '\\b', 'i').test(body)) : [];
-  return {txt, ups, first, body, named, firm: /\b(hard|crunchy|firm|icy|refrozen|boilerplate)\b/.test(main), lowtide: /low.?tide|low snow|obstacle|\brocks?\b|stumps?/.test(main),
+  // New snow the resort reports in words ("picked up 2” of fluffy", "4 inches overnight"), from today's newest update only.
+  const mIn = /(\d+(?:\.\d+)?)\s*(?:"|”|″|''|-?\s?inch(?:es)?)\s+(?:of\s+)?(?:[a-z,]+\s+){0,4}?(?:snow|goodness|fresh|pow(?:der)?|new|overnight)/i.exec(first[1]);
+  const newIn = mIn && /overnight|picked up|new|fresh|since|storm/i.test(first[1]) && String(R.updated || '').slice(0, 10) === D.report[0].day ? +mIn[1] : null;
+  return {newIn, txt, ups, first, body, named, firm: /\b(hard|crunchy|firm|icy|refrozen|boilerplate)\b/.test(main), lowtide: /low.?tide|low snow|obstacle|\brocks?\b|stumps?/.test(main),
     buff: /wind.?buff/.test(main), graupel: /graupel/.test(main), rain: /\brain\b/.test(main) && !/no rain/.test(main), pow: /\b(powder day|fresh snow|new snow|face shots?)\b/.test(main)};
 }
 // Today's terrain picture. cap = the best score this much open terrain can support.
@@ -400,10 +403,12 @@ function stokeScore(i) {
     const modelOv = r.ov ? (hosed ? r.ov.sv : r.ov.ss) : 0, v24 = num(VA.Last24HoursIn) || 0, l24 = num(SA.Last24HoursIn);
     const slcIn = num(SA.SinceLiftsClosedIn), slcCm = num(SA.SinceLiftsClosedCm), rp0 = TR && TR.rep;
     const backed = modelOv >= 0.5 || v24 >= 1 || (rp0 && rp0.pow);
-    if (slcIn != null) ob = slcIn;
+    const rIn = rp0 && rp0.newIn != null ? rp0.newIn : null;
+    if (rIn != null) ob = Math.max(rIn, slcIn || 0);
+    else if (slcIn != null) ob = slcIn;
     else if (slcCm != null && !(slcCm === 0 && backed && l24)) ob = Math.round(slcCm / 2.54 * 10) / 10;
     else if (l24 != null) ob = backed ? l24 : 0;
-    if (ob != null) { snow = snow - modelOv + ob; why2.push(ob >= 0.3 ? ob + '″ new overnight (resort stake)' : 'no new snow overnight'); }
+    if (ob != null) { snow = snow - modelOv + ob; why2.push(ob >= 0.3 ? ob + '″ new overnight (' + (rIn != null ? 'resort report' : 'resort stake') + ')' : 'no new snow overnight'); }
   }
   // Surface: a thaw or rain in the last 48 h with nothing new on top skis like boilerplate.
   const P48 = D.past48, thaw = !!P48 && (P48.tvmax > 33 || P48.rv > 0.05);
