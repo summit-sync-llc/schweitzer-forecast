@@ -377,7 +377,8 @@ function reportInfo() {
   // New snow the resort reports in words ("picked up 2” of fluffy", "4 inches overnight"), from today's newest update only.
   const mIn = /(\d+(?:\.\d+)?)\s*(?:"|”|″|''|-?\s?inch(?:es)?)\s+(?:of\s+)?(?:[a-z,]+\s+){0,4}?(?:snow|goodness|fresh|pow(?:der)?|new|overnight)/i.exec(first[1]);
   const newIn = mIn && /overnight|picked up|new|fresh|since|storm/i.test(first[1]) && String(R.updated || '').slice(0, 10) === D.report[0].day ? +mIn[1] : null;
-  return {newIn, txt, ups, first, body, named, firm: /\b(hard|crunchy|firm|icy|refrozen|boilerplate)\b/.test(main), lowtide: /low.?tide|low snow|obstacle|\brocks?\b|stumps?/.test(main),
+  const openTmrw = /\b(tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b[^.]{0,80}\b(open|spin|debut)|\b(open(ing)?|spin(ning)?|debut)\b[^.]{0,80}\b(tomorrow)\b/i.test(main);
+  return {openTmrw, newIn, txt, ups, first, body, named, firm: /\b(hard|crunchy|firm|icy|refrozen|boilerplate)\b/.test(main), lowtide: /low.?tide|low snow|obstacle|\brocks?\b|stumps?/.test(main),
     buff: /wind.?buff/.test(main), graupel: /graupel/.test(main), rain: /\brain\b/.test(main) && !/no rain/.test(main), pow: /\b(powder day|fresh snow|new snow|face shots?)\b/.test(main)};
 }
 // Today's terrain picture. cap = the best score this much open terrain can support.
@@ -389,78 +390,97 @@ function terrain() {
   let cap = !OR.length ? 0 : OR.length <= 4 ? 2 : Math.round(3 + 7 * Math.sqrt(Math.min(1, frac / 0.7)));
   return {OR, L, acres, total, frac, groomed, holds, cap, rep: reportInfo()};
 }
-function stokeScore(i) {
-  const r = D.report[i], isToday = i === 0 && !!D.resort, TR = D.resort ? terrain() : null, OR = isToday ? TR.OR : null, L = isToday ? TR.L : null;
-  const BL = [r.ov, ...['AM','Mid','PM'].map(k => r.blocks[k])].filter(Boolean), why2 = [];
-  const hosed = L && !L.up.length;
-  let snow = BL.reduce((a, b) => a + (hosed ? b.sv : b.ss), 0);
-  // Today: what actually fell overnight. Trust the resort's "since lifts closed" stake first; fall back to its 24 h number
-  // only when the models or the village stake back it up (the summit 24 h number goes stale and counts wind-blown snow).
-  let ob = null;
+// Snow that fell (or will) in day i's window: overnight + day blocks. Today swaps the model's overnight for what the resort measured.
+const _ds = {};
+function daySnow(i) {
+  if (_ds[i]) return _ds[i];
+  const r = D.report[i], isToday = i === 0 && !!D.resort, TR = isToday ? terrain() : null, hosed = isToday && !TR.L.up.length;
+  const BL = [r.ov, ...['AM','Mid','PM'].map(k => r.blocks[k])].filter(Boolean);
+  let snow = BL.reduce((a, b) => a + (hosed ? b.sv : b.ss), 0), ob = null, rIn = null;
+  // Trust the resort's written update first, then the "since lifts closed" stake; the summit 24 h number only when the
+  // models or the village stake back it up (it goes stale and counts wind-blown snow).
   if (isToday && D.resort.snow) {
     const num = v => (v == null || v === '' || v === '--' || isNaN(+v)) ? null : +v;
     const SA = (hosed ? D.resort.snow.village : D.resort.snow.summit) || {}, VA = D.resort.snow.village || {};
     const modelOv = r.ov ? (hosed ? r.ov.sv : r.ov.ss) : 0, v24 = num(VA.Last24HoursIn) || 0, l24 = num(SA.Last24HoursIn);
-    const slcIn = num(SA.SinceLiftsClosedIn), slcCm = num(SA.SinceLiftsClosedCm), rp0 = TR && TR.rep;
+    const slcIn = num(SA.SinceLiftsClosedIn), slcCm = num(SA.SinceLiftsClosedCm), rp0 = TR.rep;
     const backed = modelOv >= 0.5 || v24 >= 1 || (rp0 && rp0.pow);
-    const rIn = rp0 && rp0.newIn != null ? rp0.newIn : null;
+    rIn = rp0 && rp0.newIn != null ? rp0.newIn : null;
     if (rIn != null) ob = Math.max(rIn, slcIn || 0);
     else if (slcIn != null) ob = slcIn;
     else if (slcCm != null && !(slcCm === 0 && backed && l24)) ob = Math.round(slcCm / 2.54 * 10) / 10;
     else if (l24 != null) ob = backed ? l24 : 0;
-    if (ob != null) { snow = snow - modelOv + ob; why2.push(ob >= 0.3 ? ob + '″ new overnight (' + (rIn != null ? 'resort report' : 'resort stake') + ')' : 'no new snow overnight'); }
+    if (ob != null) snow = snow - modelOv + ob;
   }
-  // Surface: a thaw or rain in the last 48 h with nothing new on top skis like boilerplate.
-  const P48 = D.past48, thaw = !!P48 && (P48.tvmax > 33 || P48.rv > 0.05);
-  const firmRisk = (isToday ? (thaw || (TR && TR.rep && TR.rep.firm)) : (i <= 2 && thaw && D.report.slice(1, i + 1).every(q => (q.tmed || 0) < 3)));
+  // A real melt: the village well above freezing, or rain that isn't just mixing at 32.
+  const melt = BL.some(b => b.tv > 34 || (b.rv >= 0.1 && b.tv > 33));
+  return (_ds[i] = {snow, ob, rIn, hosed, melt});
+}
+function stokeScore(i) {
+  const r = D.report[i], isToday = i === 0 && !!D.resort, TR = D.resort ? terrain() : null, OR = isToday ? TR.OR : null, L = TR ? TR.L : null;
+  const BL = [r.ov, ...['AM','Mid','PM'].map(k => r.blocks[k])].filter(Boolean), why2 = [];
+  const DS = daySnow(i), snow = DS.snow, ob = DS.ob, P48 = D.past48;
+  // Recent snow still sitting there (cold, no melt since): half of yesterday's, a quarter of the day before.
+  let carry = 0;
+  if (i === 0) carry = P48 && !(P48.tvmax > 33 || P48.rv > 0.05) ? 0.4 * (P48.ss || 0) : 0;
+  else { const p1 = daySnow(i - 1); if (!p1.melt) { carry = 0.4 * p1.snow; if (i >= 2) { const p2 = daySnow(i - 2); if (!p2.melt) carry += 0.2 * p2.snow; } } }
+  const eff = snow + carry;
+  if (isToday && ob != null) why2.push(ob >= 0.3 ? ob + '″ new overnight (' + (DS.rIn != null ? 'resort report' : 'resort stake') + ')' : 'no new snow overnight');
+  else if (snow >= 0.3) why2.push(sn(snow) + ' new');
+  if (carry >= 1) why2.push('on top of ' + sn(carry) + ' still soft from the last two days');
+  // Surface: a thaw or rain with less than 3 inches on top since then skis like boilerplate.
+  const thaw48 = !!P48 && (P48.tvmax > 33 || P48.rv > 0.05);
+  const prevMelt = i === 0 ? thaw48 : daySnow(i - 1).melt || (i === 1 && thaw48 && daySnow(0).snow < 3);
+  const firmRisk = (prevMelt || (isToday && TR && TR.rep && TR.rep.firm)) && eff < 3;
   const rain = ['AM','Mid','PM'].some(k => r.blocks[k] && r.blocks[k].rv >= 0.03 && r.blocks[k].sv < 0.05);
   let gust = Math.max(...BL.map(b => b.g || 0));
   if (isToday) { const og = ((D.resort.obs || {}).summit || {}).WindGustsMph; if (og != null && L.up.length) gust = Math.max(gust, +og); }
   const cold = BL.reduce((a, b) => a + b.ts, 0) / BL.length <= 24;
-  let s = 1.5 + Math.min(snow, 14) * 0.6 + (snow >= 3 && cold ? 1 : 0) - (rain ? 2.5 : 0) - (gust >= 40 ? 1.5 : 0);
-  if (snow >= 0.3 && !why2.length) why2.unshift(sn(snow) + ' of snow'); if (rain) why2.push('rain'); if (gust >= 40) why2.push('gusts ' + f0(gust) + ' mph');
+  // Baseline 3 = an ordinary packed day with lifts spinning. Snow adds, rain and wind subtract.
+  let s = 3 + Math.min(eff, 14) * 0.5 + (snow >= 3 && cold ? 1 : 0) - (rain ? 2.5 : 0) - (gust >= 40 ? 1.5 : 0);
+  if (rain) why2.push('rain'); if (gust >= 40) why2.push('gusts ' + f0(gust) + ' mph');
   let cap = 10, why = '';
-  if (r.verdict === 'Skip') cap = 3;
+  if (r.verdict === 'Skip' && eff < 3) cap = 3;
   if (TR) {
-    // Terrain moves the score both ways today; future days start from today's terrain with room to grow.
-    const tc = isToday ? TR.cap : Math.min(10, TR.cap + 2 + i);
-    cap = Math.min(cap, tc);
+    // Terrain moves the score both ways today; later days start from today's terrain with room to grow.
+    cap = Math.min(cap, isToday ? TR.cap : Math.min(10, TR.cap + 2 + i));
     if (isToday) {
       if (!OR.length) { cap = 0; why = 'couch'; } else if (OR.length <= 4) { cap = Math.min(cap, 2); why = 'ribbon'; }
-      if (L.up.length) { s += 0.5; why2.push(L.up.length + ' upper lift' + (L.up.length > 1 ? 's' : '') + ' spinning'); } else if (OR.length) { s -= 0.5; why2.push('nothing up high'); }
       why2.push(OR.length + ' runs, ' + (TR.acres ? TR.acres.toLocaleString() + ' of ' + TR.total.toLocaleString() + ' acres' : Math.round(TR.frac * 100) + '% of the mountain'));
-      const rp = TR.rep;
-      if (rp && rp.named.length) { s += 0.5; why2.push('fresh terrain just opened'); }
-      if (rp && rp.buff) s += 0.25;
-      if (OR.length && !TR.groomed && snow < 2) { s -= 0.5; why2.push('nothing groomed'); }
-      if (TR.holds.length) { s -= 0.5; why2.push(TR.holds.join(', ') + ' on hold'); }
     }
+    // Upper lifts on today's schedule carry forward; nothing up high costs today only.
+    if (L.up.length) { s += 0.5; if (i <= 1) why2.push(L.up.join(', ') + (isToday ? ' spinning' : ' on the schedule')); } else if (isToday && OR.length) { s -= 0.5; why2.push('nothing up high'); }
+    const rp = TR.rep;
+    if (isToday && rp && rp.named.length) { s += 0.5; why2.push('fresh terrain just opened'); }
+    if (i === 1 && rp && rp.openTmrw) { s += 0.5; why2.push('more terrain opening'); }
+    if (isToday && rp && rp.buff) s += 0.25;
+    if (isToday && OR.length && !TR.groomed && eff < 2) { s -= 0.5; why2.push('nothing groomed'); }
+    if (isToday && TR.holds.length) { s -= 0.5; why2.push(TR.holds.join(', ') + ' on hold'); }
   }
-  if (firmRisk && snow < 3) { s -= 1; why2.push(isToday ? 'boilerplate (thaw or rain, nothing new on top)' : 'still firm from the thaw'); }
-  else if (isToday && ob != null && ob < 0.3 && snow < 1) { s -= 0.5; }
+  if (firmRisk) { s -= 1.5; why2.push(isToday ? 'boilerplate (thaw or rain, nothing new on top)' : 'firm from the melt'); }
+  else if (isToday && ob != null && ob < 0.3 && eff < 1) s -= 0.5;
   // Crowds: today trusts the resort's parking lots; other days go by the calendar.
   const lots = isToday && D.resort && D.resort.parking ? D.resort.parking : [];
   const full = lots.filter(l => l.status === 'full').length, nearly = lots.filter(l => /nearly/.test(l.status)).length;
   if (isToday && (full || nearly)) { s -= full ? 1 : 0.5; why2.push(full ? full + ' parking lot' + (full > 1 ? 's' : '') + ' full' : 'parking nearly full'); }
-  else { const cw = crowd(r.day, snow)[0]; if (cw === 'Zoo') { s -= 1; why2.push('zoo crowds'); } else if (cw === 'Busy') { s -= 0.5; why2.push('weekend crowds'); } }
-  // Sky: bluebird lifts a so-so day (it's still a nice day out), flat light drags one down. It can't rescue a firm, crowded day past 3.
+  else { const cw = crowd(r.day, eff)[0]; if (cw === 'Zoo') { s -= 1; why2.push('zoo crowds'); } else if (cw === 'Busy') { s -= 0.5; why2.push('weekend crowds'); } }
+  // Sky: bluebird lifts a day, flat light drags a no-new-snow day. Sun can't rescue a firm day past 3.
   const DB = ['AM','Mid','PM'].map(k => r.blocks[k]).filter(Boolean), ccs = DB.map(b => b.cc).filter(v => v != null).sort((a, b) => a - b);
   const ccm = ccs.length ? ccs[Math.floor(ccs.length / 2)] : null, skyObs = isToday ? String(((D.resort.obs || {}).summit || {}).Skies || '') : '';
   const blue = (isToday && /sunny|clear/i.test(skyObs) && !/partly|mostly cloudy/i.test(skyObs)) || (ccm != null && ccm < 30);
-  const dragged = firmRisk && snow < 3;
   let skyCap = 10;
-  if (blue && gust < 30) { s += 2; why2.push('bluebird'); if (dragged) skyCap = 3; }
+  if (blue && gust < 30) { s += 1.5; why2.push('bluebird'); if (firmRisk) skyCap = 3; }
   else if (ccm != null && ccm < 50 && !rain) s += 0.5;
-  else if (ccm != null && ccm >= 85 && snow < 2) { s -= 0.5; why2.push('flat light'); }
+  else if (ccm != null && ccm >= 85 && eff < 2) { s -= 0.5; why2.push('flat light'); }
   const P = D.snowpack;
   if (P && P.pct != null) { if (P.pct < 60) { s -= 0.5; if (isToday) why2.push('thin snowpack'); } else if (P.pct > 120) s += 0.5; }
-  s = Math.max(why === 'couch' ? 0 : 1, Math.min(cap, Math.round(dragged && blue ? Math.min(s, skyCap) : s)));
+  s = Math.max(why === 'couch' ? 0 : 1, Math.min(cap, skyCap, Math.round(s)));
   if (why === 'couch') why2.splice(0, why2.length, 'nothing open');
-  if (TR && isToday && cap < 10 && why !== 'couch' && why !== 'ribbon') why2.push('terrain caps today at ' + cap);
+  if (TR && isToday && cap < 10 && s >= cap && why !== 'couch' && why !== 'ribbon') why2.push('open terrain caps today at ' + cap);
   const line = sayIt(why === 'couch' ? 'couch' : why === 'ribbon' ? (rain ? 'ribbonRain' : 'ribbon') :
     s <= 1 ? 'bed' : s <= 3 ? (rain ? 'wet' : 'meh') : s <= 5 ? 'laps' : s <= 7 ? 'good' : s <= 9 ? 'sick' : 'epic', i);
   const line2 = (s <= 3 && why !== 'couch') ? line + ' ' + barTip(i) : line;
-  return {s, line: line2, rain, snow, why, why2};
+  return {s, line: line2, rain, snow: eff, why, why2};
 }
 function stoke() {
   const r = D.report[sel], k = stokeScore(sel), s = k.s, line = k.line, snow = k.snow;
@@ -514,7 +534,15 @@ function lede() {
   else if (k0.s >= 7) s += "Quit reading and go. ";
   const RI = D.resort ? reportInfo() : null; if (RI && RI.named.length) s += 'Just opened: ' + RI.named.join(', ') + '. ';
   let bi = -1; for (let i = 1; i < sc.length; i++) if (bi < 0 || sc[i] > sc[bi]) bi = i;
-  if (bi > 0) s += sc[bi] <= 3 ? "And nothing worth a damn all week. Best of a bad bunch: " + D.report[bi].label.split(' ')[0] + " (" + sc[bi] + "/10)." : "Next day worth a damn: " + D.report[bi].label.split(' ')[0] + " (" + sc[bi] + "/10, " + D.report[bi].conf.toLowerCase() + " confidence).";
+  if (bi > 0) {
+    // Name the best day ahead and the reason, rotating the wording so it never reads the same twice in a row.
+    const kb = stokeScore(bi), dn = D.report[bi].label.split(' ')[0], sb = kb.s;
+    const rsn = (kb.why2.find(w => /new|soft|bluebird|terrain|schedule/.test(w)) || (D.report[bi].tmed >= 0.3 ? sn(D.report[bi].tmed) + ' in the forecast' : 'nothing falling, just cord')).replace(/^on top of /, 'riding on ');
+    const W = sb >= 7 ? ["Circle " + dn + ": " + rsn + ". That's a " + sb + "/10, so start coughing at work now.", dn + " is the one (" + sb + "/10): " + rsn + ".", "Save your sick day for " + dn + ". " + rsn.replace(/^./, c => c.toUpperCase()) + ", " + sb + "/10."]
+      : sb >= 4 ? ["Next shot worth the gas: " + dn + " (" + sb + "/10), " + rsn + ".", "Keep " + dn + " open: " + rsn + ", " + sb + "/10.", dn + " pencils out at " + sb + "/10 with " + rsn + ".", "If you can only go once, make it " + dn + " (" + sb + "/10). " + rsn.replace(/^./, c => c.toUpperCase()) + "."]
+      : ["Slim pickings ahead. " + dn + " edges it at " + sb + "/10 with " + rsn + ".", "The models are snoring. Least-bad day: " + dn + " (" + sb + "/10), " + rsn + ".", "Nothing big on the radar. " + dn + " wins a weak field at " + sb + "/10."];
+    s += (k0.s > sb ? "Today beats anything on the radar. After that, " : '') + W[(Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5) + bi) % W.length].replace(/^./, c => k0.s > sb ? c.toLowerCase() : c);
+  }
   if (k0.s <= 3 && k0.why !== 'couch') s += ' Plan B: ' + barTip(0, 1);
   $('lede').textContent = s;
 }
