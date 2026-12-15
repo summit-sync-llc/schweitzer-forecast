@@ -49,7 +49,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,syste
 .score td,.score th{text-align:right}.score td:first-child,.score th:first-child{text-align:left}
 h1,h2,h3,.tile b,.vd,.big{font-family:"Big Shoulders Display",Manrope,sans-serif;font-weight:700}
 h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
-.sub{color:#b9d3dd;margin:0 0 6px}.lede{font-size:18px;margin:0 0 18px;max-width:62ch}
+.sub{color:#b9d3dd;margin:0 0 6px}.lede{font-size:18px;margin:0 0 18px}
 .board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .tile{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-rows:auto auto 1fr auto auto auto;row-gap:2px;padding:12px 10px 10px;border-radius:12px;color:#fff;min-height:132px;transition:box-shadow .15s,filter .15s;filter:saturate(.85) brightness(.92)}
 .tile:hover{filter:none}.tile:focus-visible{box-shadow:inset 0 0 0 3px #fff}.tile[aria-pressed=true]{filter:none;box-shadow:inset 0 0 0 3px #fff,0 8px 22px #0006}
