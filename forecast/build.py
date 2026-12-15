@@ -137,8 +137,10 @@ for d in days:
     live = [b for b in bl.values() if b]
     rain = any((b["rv"] or 0) >= 0.03 and (b["fz"] or 0) > VIL_FT for b in live)
     rain_low = not rain and any((b["rb"] or 0) >= 0.03 and (b["fz"] or 0) > BASE_FT for b in live)
-    wind = any((b["g"] or 0) >= 40 for b in live)
-    windrisk = any((b["g"] or 0) >= 30 or b["gr"][1] >= 50 for b in live)
+    # Ryan 12/15: ~40 mph gusts don't put Schweitzer's chairs on hold. Only call a hold for really bad wind (55+ median, or the
+    # windiest model at 70+), or when the resort report / an NWS wind alert says so.
+    wind = any((b["g"] or 0) >= 55 for b in live)
+    windrisk = any((b["g"] or 0) >= 55 or b["gr"][1] >= 70 for b in live)
     fzabove = max([(b["fz"] or 0) for b in live] or [0])
     ovn = ov["ss"] if ov else 0
     am = bl["AM"]["ss"] if bl["AM"] else 0
@@ -178,7 +180,7 @@ for d in days:
     if cloudy: tips.append(f"Flat light likely ({', '.join(cloudy)}). Ski the trees, where you can see the snow surface.")
     if rain or rain_low: tips.append("Lower mountain will be wet, then crusted. Stay high, and call it when the rain line climbs.")
     if verdict == "Firm" and not rain: tips.append("Firm day. Hit the groomers early, then the sunniest aspects once they soften.")
-    if wind or windrisk: tips.append("Upper lifts may close on wind. Know your lower-mountain fallback before you commit to the back side.")
+    if wind or windrisk: tips.append("Upper lifts may close on wind. Know your lower-mountain fallback before you commit up high.")
     report.append(dict(day=d.isoformat(), dow=d.strftime("%a"), label=d.strftime("%A %b %-d"), short=d.strftime("%b %-d"),
                        blocks=bl, ov=ov, tot=tot, tmed=round(tmed, 2), verdict=verdict, conf=conf, flags=flags,
                        transport=tr, zones=zs, tie=tie, tips=tips))
@@ -339,6 +341,18 @@ try:
     score_ = extras.scorecard(report, resort, now, os.path.join(OUT, "history.json"))
     logs_ = extras.logs(report, resort, now, os.path.join(OUT, "logs.json"))
 except Exception as ex: errors.append("scorecard/alert (" + type(ex).__name__ + ")")
+# Keep every resort report text seen today (in history.json, which the workflow already persists), so a later update that
+# drops the inches ("snow has stopped, still great powder") can't erase the morning's "9 inches up top".
+if resort and resort.get("report"):
+    try:
+        hp = os.path.join(OUT, "history.json")
+        H = json.load(open(hp)) if os.path.exists(hp) else {}
+        day = now.strftime("%Y-%m-%d"); RT = H.get("reports") or {}
+        if RT.get("day") != day: RT = {"day": day, "texts": []}
+        if resort["report"] not in RT["texts"]: RT["texts"] = (RT["texts"] + [resort["report"]])[-12:]
+        resort["report_history"] = [t for t in RT["texts"] if t != resort["report"]]
+        H["reports"] = RT; json.dump(H, open(hp, "w"))
+    except Exception as ex: errors.append("report history (" + type(ex).__name__ + ")")
 # Season snowpack vs. normal: NRCS SNOTEL Schweitzer Basin (738:ID:SNTL), start-of-day values.
 snowpack = None
 try:

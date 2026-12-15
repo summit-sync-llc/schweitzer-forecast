@@ -1,0 +1,58 @@
+"""Stoke Meter regression tests: real days that went wrong once. Run: python3 tests/stoke_regress.py
+Needs headless Chrome (google-chrome or chromium). Each case renders a saved latest.json at a fixed clock time and checks
+the computed scores and text. Add a case every time Ryan catches a bad read."""
+import json, os, re, sys, html, shutil, subprocess, tempfile, copy
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "..", "forecast"))
+import render
+CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser") or "/opt/pw-browsers/chromium"
+PROBE = """
+try{const o={};o.s=[0,1,2,3,4].map(i=>stokeScore(i).s);o.why=[0,1,2].map(i=>stokeScore(i).why2.join(' | '));
+o.sum=[0,1,2,3,4].map(i=>daySum(i));o.tips=[0,1,2,3,4].map(i=>D.report[i].tips.map(t=>planFix(i,D.report[i],t)).filter(Boolean).join(' '));
+o.lede=document.getElementById('lede').innerText;o.err=null;document.body.setAttribute('data-t',JSON.stringify(o));}
+catch(e){document.body.setAttribute('data-t',JSON.stringify({err:String(e.stack)}))}
+"""
+def probe(d, when):
+    out = tempfile.mkdtemp(); render.write(out, d); h = open(os.path.join(out, "index.html")).read()
+    h = h.replace("<script>", "<script>(()=>{const T=new Date('" + when + "').getTime(),O=Date;class F extends O{constructor(...a){super(...(a.length?a:[T]))} static now(){return T}};window.Date=F;})();</script><script>", 1)
+    k = h.rindex("}\n</script>"); open(os.path.join(out, "t.html"), "w").write(h[:k] + PROBE + h[k:])
+    r = subprocess.run([CHROME, "--headless", "--no-sandbox", "--disable-gpu", "--virtual-time-budget=4000", "--dump-dom", "file://" + out + "/t.html"], capture_output=True, text=True, timeout=90)
+    m = re.search(r'data-t="([^"]*)"', r.stdout); o = json.loads(html.unescape(m.group(1))) if m else {"err": "no output"}
+    shutil.rmtree(out, ignore_errors=True); return o
+def fx(n): return json.load(open(os.path.join(HERE, "fixtures", n)))
+fails = 0
+def check(name, cond, info=""):
+    global fails; print(("PASS " if cond else "FAIL ") + name + ("" if cond else "  :: " + info)); fails += not cond
+CLOSED_WORDS = re.compile(r"Lakeside|Colburn|North Ridge|Stella|Outback", re.I)
+
+# 12/14 9 AM: summit stake stuck at 5/5/5 was read as 5" overnight. Resort said an inch on the village stake.
+o = probe(fx("2026-12-14-9am.json"), "2026-12-14T17:30:00Z")
+check("12/14 am: no JS error", not o.get("err"), str(o.get("err")))
+check("12/14 am: overnight is 1 inch from the report, not the stuck 5", "1″ new" in o["why"][0] and "5″ new" not in o["why"][0], o["why"][0])
+# 12/14 5 PM: NWS 3-5" tonight + Creekside opening must lift Tuesday; closed backside never mentioned.
+o = probe(fx("2026-12-14-5pm.json"), "2026-12-15T01:30:00Z")
+check("12/14 eve: Tuesday >= 6", o["s"][1] >= 6, str(o["s"]))
+check("12/14 eve: Creekside opening counted", "Creekside Express opens" in o["why"][1], o["why"][1])
+check("12/14 eve: no closed terrain in summaries/plans", not any(CLOSED_WORDS.search(x) for x in o["sum"] + o["tips"]), str([x for x in o["sum"] + o["tips"] if CLOSED_WORDS.search(x)]))
+# 12/15 1 PM: the 1 PM update had no inches; the page dropped from 8 to 2. Resort had said 9" up top at 8 AM.
+o = probe(fx("2026-12-15-1pm.json"), "2026-12-15T21:50:00Z")
+check("12/15 1pm: today >= 7", o["s"][0] >= 7, str(o["s"]) + " " + o["why"][0])
+check("12/15 1pm: reads 9 inches", "9″" in o["why"][0], o["why"][0])
+check("12/15 1pm: no boilerplate on a 9-inch day", "boilerplate" not in o["why"][0], o["why"][0])
+check("12/15 1pm: Wednesday not firm from the melt", "firm" not in o["why"][1], o["why"][1])
+check("12/15 1pm: afternoon recap sends you to Pucci's", "Pucci's" in o["sum"][0], o["sum"][0])
+# Same day, but only the 1 PM text in the feed and the 8 AM text in the kept history: must still hold the 9 inches.
+d = fx("2026-12-15-1pm.json"); full = d["resort"]["report"]; d["resort"]["report"] = full.split(" 8 am update:")[0]; d["resort"]["report_history"] = [full]
+o = probe(d, "2026-12-15T21:50:00Z")
+check("12/15 1pm (history only): today >= 7", o["s"][0] >= 7, str(o["s"]) + " " + o["why"][0])
+# 12/15 6 AM: 3" on the stake and dumping; Creekside opening Happy Trails today is real.
+o = probe(fx("2026-12-15-6am.json"), "2026-12-15T14:40:00Z")
+check("12/15 am: today >= 6", o["s"][0] >= 6, str(o["s"]))
+check("12/15 am: no closed terrain in summaries/plans", not any(CLOSED_WORDS.search(x) for x in o["sum"] + o["tips"]), str([x for x in o["sum"] + o["tips"] if CLOSED_WORDS.search(x)]))
+# 12/15 rule: ~40 mph gusts are not a wind hold. Only 55+ or the resort saying so.
+o = probe(fx("2026-12-15-1pm.json"), "2026-12-15T21:50:00Z")
+check("wind: no hold talk at today's gusts", not any("wind hold" in x or "on hold" in x for x in o["sum"]) and "gusts" not in o["why"][0], o["why"][0])
+d = fx("2026-12-15-1pm.json"); d["resort"]["report"] = "1 pm update: Lakeview Triple is on wind hold this afternoon. " + d["resort"]["report"]
+o = probe(d, "2026-12-15T21:50:00Z")
+check("wind: resort-reported hold is counted", "resort reports wind holds" in o["why"][0], o["why"][0])
+print(("ALL PASS" if not fails else str(fails) + " FAILED"))
+sys.exit(1 if fails else 0)

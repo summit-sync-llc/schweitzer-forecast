@@ -291,8 +291,8 @@ details>summary{cursor:pointer}
 </details></div></section>
 <section class="band" style="padding-top:0" id="score-sec"><div class="wrap card"><h3>Model scorecard</h3><p class="note">Each morning the page logs every model's 24-hour summit snow forecast. The next day it grades them against the resort's 24-hour report.</p><div id="scorebox"></div></div></section>
 <section class="band" style="padding-top:0"><div class="wrap"><details class="card"><summary>How this is made</summary>
-<p>The model numbers come from Open-Meteo: ECMWF IFS (25 km), GFS global, HRRR (3 km, first 48 hours), Canadian GEM and German ICON. Each block shows the model median. "Show every model" breaks it out by model. Base figures use the Outback base (3,960 ft), village figures use the village (4,700 ft), and summit figures use the top of Lakeview (6,389 ft). Each point uses its own grid cell, adjusted to its true elevation. The freezing level is worked out from the base and summit temperatures, so treat it as approximate. Gusts are model gusts at 10 m, not lift anemometer readings.</p>
-<p>Verdicts follow fixed rules. Skip means rain at the village, median gusts of 40 mph or more, or an NWS wind alert. A powder day needs 6 inches or more overnight plus morning. Good needs 2 inches or more. Confidence comes from how far apart the models are on the day's total.</p>
+<p>The model numbers come from Open-Meteo: ECMWF IFS (25 km), GFS global, HRRR (3 km, first 48 hours), Canadian GEM and German ICON. Each block shows the model median. "Show every model" breaks it out by model. Outback figures use the Outback base (3,960 ft), village figures use the village (4,700 ft), and summit figures use the top of Lakeview (6,389 ft). Each point uses its own grid cell, adjusted to its true elevation. The freezing level is worked out from the base and summit temperatures, so treat it as approximate. Gusts are model gusts at 10 m, not lift anemometer readings.</p>
+<p>Verdicts follow fixed rules. Skip means rain at the village, median gusts of 55 mph or more, or an NWS wind alert. A powder day needs 6 inches or more overnight plus morning. Good needs 2 inches or more. Confidence comes from how far apart the models are on the day's total.</p>
 <p>Best-snow ranking starts from new snow. It adds wind loading when ridge-level winds (800 hPa, about 6,400 ft) of more than 15 mph blow across available snow, from the evening before through 4 PM. Slopes facing away from the wind collect snow, and slopes facing into it get scoured. Rain crust takes points off zones that reach below the rain line. This is a rule of thumb from wind, aspect and temperature. It is not an observation.</p>
 <p id="errs"></p></details></div></section>
 
@@ -311,6 +311,8 @@ const RC = ["#8b5cf6","#ec4899","#2dd4bf","#6b6b7b"];
 // After the lifts close (4 PM PT) today is done: the page leads with tomorrow, and today's tile turns into a recap.
 const CLOSED = (() => { const p = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'}).formatToParts(new Date()), g = t => (p.find(x => x.type === t) || {}).value;
   const day = g('year') + '-' + g('month') + '-' + g('day'); return D.report.length > 1 && (day > D.report[0].day || (day === D.report[0].day && +g('hour') >= 16)); })();
+const LATE = (() => { const p = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'}).formatToParts(new Date()), g = t => (p.find(x => x.type === t) || {}).value;
+  return g('year') + '-' + g('month') + '-' + g('day') === D.report[0].day && +g('hour') >= 13; })();
 const STALE = CLOSED && D.report[1] && new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Los_Angeles'}).format(new Date()) >= D.report[1].day, EVE = CLOSED && !STALE;
 let sel = CLOSED ? 1 : 0, showModels = false, hiZone = null;
 try { const s = localStorage.getItem('schw-day'); if (s && +s < D.report.length && +s >= (CLOSED ? 1 : 0)) sel = +s; } catch (e) {}
@@ -392,8 +394,11 @@ function reportInfo() {
   const R = D.resort; if (!R || !R.report) return null;
   const txt = R.report.replace(/\s+/g, ' ').trim();
   const re = /((?:[A-Z][a-z]+day,? )?(?:\d{1,2}\/\d{1,2},? )?\d{1,2}(?::\d\d)?\s?[ap]\.?m\.? update:)/i;
-  const bits = txt.split(new RegExp(re.source, 'gi')), ups = [];
-  for (let k = 0; k < bits.length; k++) { const b = bits[k].trim(); if (!b) continue; if (re.test(b) && b.endsWith(':')) { ups.push([b.replace(/:$/, ''), (bits[k + 1] || '').trim()]); k++; } else if (!ups.length) ups.push(['', b]); }
+  const split = t => { const bits = t.split(new RegExp(re.source, 'gi')), u = [];
+    for (let k = 0; k < bits.length; k++) { const b = bits[k].trim(); if (!b) continue; if (re.test(b) && b.endsWith(':')) { u.push([b.replace(/:$/, ''), (bits[k + 1] || '').trim()]); k++; } else if (!u.length) u.push(['', b]); } return u; };
+  const ups = split(txt);
+  // Earlier versions of today's report (kept by the build): a later update that drops the inches can't erase them.
+  const allUps = ups.concat(...(R.report_history || []).slice().reverse().map(t => split(t.replace(/\s+/g, ' ').trim())));
   const first = ups[0] || ['', txt], body = first[1].split(/Mountain Deals:/i)[0].trim(), main = txt.split(/Mountain Deals:|As a friendly reminder/i)[0].toLowerCase();
   const base = n => n.replace(/\s*\((lower|middle|upper)\)$/i, ''), openN = [...new Set(R.trails.filter(t => t.status === 'open').map(t => base(t.name)))];
   const named = /open/i.test(body) ? openN.filter(n => n.length > 3 && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\']/g, '.') + '\\b', 'i').test(body)) : [];
@@ -403,7 +408,9 @@ function reportInfo() {
   if (String(R.updated || '').slice(0, 10) === D.report[0].day) {
     const W = {one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, eighteen: 18, twenty: 20};
     const md = (() => { const d = new Date(D.report[0].day + 'T12:00:00Z'); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); })();
-    for (const [hdr, body0] of ups) {
+    const seen = new Set();
+    for (const [hdr, body0] of allUps) {
+      if (seen.has(hdr + body0.slice(0, 40))) continue; seen.add(hdr + body0.slice(0, 40));
       // stop at an update stamped with another date (yesterday's text left in the report)
       const dm = /(\d{1,2})\/(\d{1,2})/.exec(hdr + ' ' + body0.slice(0, 20)); if (dm && dm[1] + '/' + dm[2] !== md) break;
       const sents = body0.split(/Mountain Deals:|As a friendly reminder/i)[0].split(/(?<=[.!?])\s+/);
@@ -415,7 +422,7 @@ function reportInfo() {
         else if (/\b(an|one) inch\b/i.test(st)) v = 1; else if (/\bhalf an inch\b/i.test(st)) v = 0.5; else if (/\b(dusting|skiff|trace)\b/i.test(st)) v = 0.3;
         if (v != null && (newIn == null || v > newIn)) { newIn = v; newWhere = /\b(up top|summit)\b/i.test(st) ? 'up top' : /\bvillage\b/i.test(st) ? 'village' : null; newUpd = hdr; }
       }
-      if (newIn != null && newIn >= 1 && hdr !== ups[0][0]) break; // newest update with a real number wins over older ones
+
     }
   }
   // Terrain the report says opens tomorrow: "tomorrow" or tomorrow's weekday, never a dated header about today.
@@ -484,6 +491,9 @@ function daySnow(i) {
     if (EVE) { if (v48 != null) prior = {tot: Math.max(0, v48 - (vS || 0)), where: 'village', v24: null}; }
     else if (p48 != null) prior = {tot: p48, where: summitOK && !hosed && s48 > (v48 || 0) ? 'summit' : 'village', v24: num(VA.Last24HoursIn)};
     snow = snow - modelOv + ob;
+    // The measured number already includes day blocks that ended before the report was written: don't count them twice.
+    const uh = +(String(D.resort.updated || '').slice(11, 13)) || 0, gone = [['AM', 10], ['Mid', 14], ['PM', 18]].filter(([k, h]) => uh >= h && r.blocks[k]).map(([k]) => k);
+    if (ob > 0) snow -= gone.reduce((a, k) => a + (hosed ? r.blocks[k].sv : r.blocks[k].ss), 0);
   }
   // Future days: average the model median with the NWS point forecast when NWS covers the whole window.
   let nws = null, tonight = null;
@@ -492,7 +502,7 @@ function daySnow(i) {
   if (EVE && i === 1 && D.resort && D.resort.snow) {
     const num = v => (v == null || v === '' || v === '--' || isNaN(+v)) ? null : +v, d0 = daySnow(0);
     const vS = num((D.resort.snow.village || {}).SinceLiftsClosedIn), sS = num((D.resort.snow.summit || {}).SinceLiftsClosedIn);
-    tonight = d0.summitOK && sS != null ? Math.max(sS, vS || 0) : vS;
+    tonight = (+(String(D.generated || '').slice(11, 13)) || 0) >= 16 ? (d0.summitOK && sS != null ? Math.max(sS, vS || 0) : vS) : null;
     if (tonight != null && tonight > 0) snow = Math.max(snow, tonight + ['AM','Mid','PM'].reduce((a, k) => a + (r.blocks[k] ? r.blocks[k].ss : 0), 0));
   }
   // A real melt: the village well above freezing, or rain that isn't just mixing at 32.
@@ -502,7 +512,21 @@ function daySnow(i) {
 }
 // The build's verdict only sees model snow. Today, if the resort measured enough new plus recent soft snow, it isn't "Firm".
 function vdict(i) { const r = D.report[i]; if (r.verdict !== 'Firm' || (i === 0 && !D.resort)) return r.verdict; return stokeScore(i).snow >= 1.5 ? 'Good' : r.verdict; }
+// Guard: if today's score falls 3+ points versus an earlier version of today's report, and nothing actually got worse
+// (rain, wind holds, closures), hold the earlier score and say so. Born from 12/15: a 1 PM update with no inches took 8/10 to 2/10.
+let _held = null;
 function stokeScore(i) {
+  const k = stokeScore0(i);
+  if (i !== 0 || !D.resort || CLOSED || !(D.resort.report_history || []).length) return k;
+  if (_held === null) {
+    const cur = D.resort.report, bad = x => x.why2.some(w => /gusts|nothing open|on hold|rain/.test(w)); let best = null;
+    try { for (const t of D.resort.report_history) { D.resort.report = t; for (const x in _ds) delete _ds[x]; const kk = stokeScore0(0); if (!best || kk.s > best.s) best = kk; } }
+    finally { D.resort.report = cur; for (const x in _ds) delete _ds[x]; }
+    _held = best && best.s - k.s >= 3 && !(bad(k) && !bad(best)) ? Object.assign({}, best, {held: k.s}) : false;
+  }
+  return _held || k;
+}
+function stokeScore0(i) {
   const r = D.report[i], isToday = i === 0 && !!D.resort, TR = D.resort ? terrain() : null, OR = isToday ? TR.OR : null, L = TR ? TR.L : null;
   const BL = [r.ov, ...['AM','Mid','PM'].map(k => r.blocks[k])].filter(Boolean), why2 = [];
   const DS = daySnow(i), snow = DS.snow, ob = DS.ob, P48 = D.past48;
@@ -524,10 +548,11 @@ function stokeScore(i) {
   const rain = ['AM','Mid','PM'].some(k => r.blocks[k] && r.blocks[k].rv >= 0.03 && r.blocks[k].sv < 0.05);
   let gust = Math.max(...BL.map(b => b.g || 0));
   if (isToday) { const og = ((D.resort.obs || {}).summit || {}).WindGustsMph; if (og != null && L.up.length) gust = Math.max(gust, +og); }
+  const holdRep = isToday && TR && TR.rep && /wind.?hold/i.test(TR.rep.txt.split(/Mountain Deals:|As a friendly reminder/i)[0]) && !/no wind.?hold/i.test(TR.rep.txt);
   const cold = BL.reduce((a, b) => a + b.ts, 0) / BL.length <= 24;
   // Baseline 3 = an ordinary packed day with lifts spinning. Snow adds, rain and wind subtract.
-  let s = 3 + Math.min(eff, 14) * 0.5 + (snow >= 3 && cold ? 1 : 0) - (rain ? 2.5 : 0) - (gust >= 40 ? 1.5 : 0);
-  if (rain) why2.push('rain'); if (gust >= 40) why2.push('gusts ' + f0(gust) + ' mph');
+  let s = 3 + Math.min(eff, 14) * 0.5 + (snow >= 3 && cold ? 1 : 0) - (rain ? 2.5 : 0) - (gust >= WH || holdRep ? 1.5 : 0);
+  if (rain) why2.push('rain'); if (gust >= WH) why2.push('gusts ' + f0(gust) + ' mph'); else if (holdRep) why2.push('resort reports wind holds');
   let cap = 10, why = '';
   if (r.verdict === 'Skip' && eff < 3) cap = 3;
   if (TR) {
@@ -580,7 +605,7 @@ function dayStory(i) {
   if (i === 1 && rp && rp.openTmrw) out.push(['Opening:', (rp.opensTmrw.length ? rp.opensTmrw.join(', ') + ' scheduled to open' : 'more terrain scheduled') + upd]);
   if (i === 0 && CLOSED && rp) { const lw = (rp.first[1] || '').split(/Mountain Deals:|As a friendly reminder/i)[0].split(/(?<=[.!?])\s+/).filter(t => /\btoday\b/i.test(t) && !/\b(tomorrow|NOAA|NWS|tonight)\b/i.test(t)).slice(0, 2).join(' ');
     if (lw) out.push(['How it went:', '“' + lw + '”' + upd]); }
-  if (i === 0 && DS.ob != null && !(EVE && !DS.ob)) out.push([EVE ? 'New snow today:' : 'Overnight:', (DS.ob > 0 ? DS.ob + '″ (' + DS.src + ')' : 'nothing new (' + DS.src + ')') + (DS.prior ? ' · ' + DS.prior.tot + '″ in the last 48 h at the ' + DS.prior.where : '')]);
+  if (i === 0 && DS.ob != null && !(EVE && !DS.ob)) out.push([EVE || !/stake/.test(DS.src || '') ? 'New snow today:' : 'Overnight:', (DS.ob > 0 ? DS.ob + '″ (' + DS.src + ')' : 'nothing new (' + DS.src + ')') + (DS.prior ? ' · ' + DS.prior.tot + '″ in the last 48 h at the ' + DS.prior.where : '')]);
   if (i >= 1) {
     const N = DS.nws;
     out.push(['Snow on the way:', N && N.hi > 0 ? 'NWS ' + N.txt + ' · models ' + sn(DS.model) + ' up top for the day · scoring it at ' + sn(DS.snow)
@@ -591,15 +616,15 @@ function dayStory(i) {
     if (tm.length) out.push(['Schweitzer says:', '“' + tm.slice(0, 2).join(' ') + '”']);
   }
   const gust = Math.max(...[r.ov, ...['AM','Mid','PM'].map(k => r.blocks[k])].filter(Boolean).map(b => b.g || 0));
-  if (gust >= 30) out.push(['Wind:', 'gusts to ' + f0(gust) + ' mph up top' + (gust >= 40 ? ', upper chairs could go on hold' : '')]);
+  if (gust >= 30) out.push(['Wind:', 'gusts to ' + f0(gust) + ' mph up top' + (gust >= WH ? ', upper chairs could go on hold' : '')]);
   return out;
 }
 function stoke() {
   const r = D.report[sel], k = stokeScore(sel), s = k.s, line = k.line, snow = k.snow;
-  $('skn').textContent = s; $('skline').textContent = line; $('skbar').style.width = (s * 10) + '%';
+  $('skn').textContent = s; $('skline').textContent = sel === 0 && LATE && !CLOSED && s >= 6 ? FOMO.miss[(Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5) + 2) % FOMO.miss.length] : line; $('skbar').style.width = (s * 10) + '%';
   const st = $('stoke'); st.style.setProperty('--c', GC(s)); st.classList.toggle('epic', s >= 8);
   $('skday').textContent = 'Stoke meter · ' + (sel === 0 ? (CLOSED ? 'today, the recap' : 'today') : sel === 1 && EVE ? 'tomorrow, ' + r.label.split(' ')[0] : r.label.split(' ')[0]) + (sel > 0 && D.resort ? ' (open and scheduled terrain plus room to grow)' : '');
-  $('skwhy').textContent = k.why2 && k.why2.length ? 'Why: ' + k.why2.join(' · ') : '';
+  $('skwhy').textContent = (k.why2 && k.why2.length ? 'Why: ' + k.why2.join(' · ') : '') + (k.held != null ? ' · Holding at ' + k.s + ': the latest feed says ' + k.held + ' but nothing actually got worse' : '');
   $('skstory').replaceChildren(...dayStory(sel).map(([h, t]) => { const li = el('li'); li.append(el('b', null, h), t); return li; }));
   // weather loop
   const fx = $('fx'); fx.replaceChildren(); fx.className = 'fx';
@@ -650,6 +675,7 @@ function scorecard() {
   t.append(bd); const w = el('div','scroll'); w.append(t); box.append(w);
 }
 // Tapping a day swaps the headline paragraph for that day's story: score, snow, what's opening, sky and wind, the plan, a parting shot.
+const WH = 55; // mph summit gust that actually threatens wind holds at Schweitzer (Ryan 12/15: ~40 isn't enough)
 const SUMQ = {
   low: ["Lower your expectations and your center of gravity.", "Bring a flask and a sense of humor.", "It's a ski day the way a gas station hot dog is dinner.", "Skiable, technically. Like how a Honda Civic is a race car."],
   mid: ["Not a story you'll tell, but a day you won't regret.", "Solid. Go earn the burger.", "Good enough to ditch a meeting, not good enough to ditch your kid's recital.", "B-grade fun. Still beats every day you spend in an office."],
@@ -660,16 +686,22 @@ const SUMQ = {
 // that is. Later days: say it depends on the chair.
 function planFix(i, r, t) {
   if (!D.resort) return t;
-  const shut = id => !(ZCHAIRS[id] || []).some(n => { const l = liftStatus(n); return l && (l.status === 'open' || l.status === 'scheduled'); });
-  const z = r.zones.find(z => t.includes(ZN[z.id].name)); if (!z || !shut(z.id)) return t;
-  const chair = (ZCHAIRS[z.id] || [])[0] || 'its chair';
-  if (i <= 1) { const alt = r.zones.find(q => !shut(q.id)); return alt ? 'Be on the first chair and go straight to ' + ZN[alt.id].name + ' while it\'s untracked. ' + ZN[z.id].name + ' would ski better, but it stays roped until ' + chair + ' spins.' : t; }
-  return t.replace(/\.$/, '') + ', if ' + chair + ' is running by then.';
+  // Ryan's rule: closed terrain doesn't get mentioned until it's open or the resort says it's opening.
+  t = t.replace(/^.*?would ski best, but (?:it's|they're) closed today\.\s*/i, '');
+  const z = r.zones.find(z => t.includes(ZN[z.id].name)); if (!z || zoneOpenOn(z.id, i)) return t;
+  const alt = r.zones.find(q => zoneOpenOn(q.id, i)); if (!alt) return null;
+  return /first chair|untracked/i.test(t) ? 'Be on the first chair and go straight to ' + ZN[alt.id].name + ' while it\'s untracked.' : 'Best open terrain: ' + ZN[alt.id].name + '.';
 }
+// Afternoon and recap of a good day: rub it in, then send everyone to the bar.
+const FOMO = {
+  miss: ["If you didn't ski today, you missed a pant-shitting good time.", "Didn't ski today? Delete your Epic Pass app and think about your choices.", "If you sat at a desk today, that's on you. Live with it.", "Anyone who skipped today owes the mountain an apology."],
+  bar: ["Cap it off with beers at Pucci's with the crew.", "Now go lie about your best line over a pitcher at Pucci's.", "Close it out at Pucci's. First round's on whoever got the deepest face shot.", "Pucci's, beers, and a crew that won't shut up about the Bowl. Perfect."]
+};
+function fomo(i) { const d0 = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5); return FOMO.miss[d0 % FOMO.miss.length] + ' ' + FOMO.bar[(d0 + 1) % FOMO.bar.length]; }
 function daySum(i) {
   const r = D.report[i], k = stokeScore(i), DS = daySnow(i), rp = D.resort ? terrain().rep : null, dn = r.label.split(' ')[0];
   const recap = CLOSED && i === 0, name = recap ? "Today's recap" : EVE && i === 1 ? 'Tomorrow' : dn, out = [];
-  out.push(name + (recap ? ': it was a ' : ': ') + k.s + '/10, ' + GW(k.s).toLowerCase() + '.');
+  out.push(name + (recap ? ': it was ' + (k.s === 8 ? 'an ' : 'a ') : ': ') + k.s + '/10, ' + GW(k.s).toLowerCase() + '.');
   if (recap) {
     if (DS.ob > 0) out.push(DS.ob + '″ fell (' + DS.src + ').');
     const lw = rp ? (rp.first[1] || '').split(/Mountain Deals:|As a friendly reminder/i)[0].split(/(?<=[.!?])\s+/).filter(t => /\btoday\b/i.test(t) && !/\b(tomorrow|NOAA|NWS|tonight)\b/i.test(t))[0] : null;
@@ -678,7 +710,7 @@ function daySum(i) {
     const N = DS.nws, carry = k.why2.find(w => /still soft/.test(w));
     if (DS.snow >= 0.3) out.push(sn(DS.snow) + ' of new snow' + (N && N.full && N.hi > 0 ? ' (NWS calls ' + N.txt + ', models ' + sn(DS.model) + ')' : '') + (DS.tonight > 0 ? ', and ' + DS.tonight + '″ is already on the stake' : '') + '.');
     else { const pv = i > 0 ? daySnow(i - 1) : null, pn = i > 0 ? (i === 1 && !CLOSED ? 'today' : D.report[i - 1].label.split(' ')[0]) : null;
-      const soft = !carry ? null : i === 0 && DS.prior && DS.prior.tot >= 1 ? 'the ' + DS.prior.tot + '″ from the last 48 h is' : pv && pv.snow >= 1 ? pn.replace(/^./, c => c.toUpperCase()) + '\'s ' + sn(pv.snow) + ' is' : 'the last couple days\' snow is';
+      const soft = !carry ? null : i === 0 && DS.prior && DS.prior.tot >= 1 ? 'the ' + DS.prior.tot + '″ from the last 48 h is' : pv && pv.snow >= 1 ? pn + '\'s ' + sn(pv.snow) + ' is' : 'the last couple days\' snow is';
       out.push(soft ? 'No new snow, but ' + soft + ' still soft.' : 'No new snow. Corduroy and whatever the cats left you.'); }
     if (i === 1 && rp && rp.openTmrw) out.push((rp.opensTmrw.length ? rp.opensTmrw.join(' and ') + (rp.opensTmrw.length > 1 ? ' open' : ' opens') : 'More terrain opens') + ', so there\'s fresh real estate to burn.');
     if (i === 0 && rp && rp.named.length) out.push('Just opened: ' + rp.named.slice(0, 4).join(', ') + '.');
@@ -689,7 +721,8 @@ function daySum(i) {
   const g = flag('gusts'); if (g && !recap) out.push(g.replace('gusts', 'Gusts') + ' up top, so upper chairs could go on wind hold.');
   if (!recap && (flag('boilerplate') || flag('resort calls it firm'))) out.push('It\'s firm. Sharpen your edges or sharpen your excuses.');
   if (flag('rain')) out.push('And it\'s raining. On a ski hill. Cool cool cool.');
-  if (!recap) { const tips = vdict(i) !== r.verdict ? r.tips.filter(t => !/^Firm day/.test(t)) : r.tips, t0 = tips.find(t => !/^Flat light|^No zone/.test(t)); if (t0) out.push('Plan: ' + planFix(i, r, t0.split(/ Running:/)[0])); }
+  if (!recap && !(i === 0 && LATE)) { const tips = vdict(i) !== r.verdict ? r.tips.filter(t => !/^Firm day/.test(t)) : r.tips, t0 = tips.find(t => !/^Flat light|^No zone/.test(t)); const pf = t0 ? planFix(i, r, t0.split(/ Running:/)[0]) : null; if (pf) out.push('Plan: ' + pf); }
+  if (i === 0 && (recap || LATE) && k.s >= 6) { out.push(fomo(i)); return out.join(' '); }
   const Q = SUMQ[k.s <= 3 ? 'low' : k.s <= 5 ? 'mid' : k.s <= 7 ? 'good' : 'high'], d0 = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5);
   out.push(Q[(d0 + i) % Q.length]);
   return out.join(' ');
@@ -745,7 +778,7 @@ function drawMap(r) {
     h += `<path class="zfill${hiZone && hiZone !== id ? ' dim' : ''}" data-z="${id}" d="${d}" fill="${c}" fill-opacity="${zoneShut(id, r) ? .14 : .34}" stroke="${c}" stroke-width="10" stroke-linejoin="round"${zoneShut(id, r) ? ' stroke-dasharray="30 20"' : ''}/>`;
     const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
     const shut = zoneShut(id, r);
-    h += `<g class="badge" data-z="${id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="${hiZone === id ? 96 : 82}" fill="${c}" stroke="#fff" stroke-width="${hiZone === id ? 16 : 10}"/><text x="${cx}" y="${cy + 36}" text-anchor="middle" class="bn">${rank[id] + 1}</text>${shut ? `<text x="${cx}" y="${cy + 150}" text-anchor="middle" class="bc">CLOSED</text>` : ''}</g>`;
+    h += `<g class="badge" data-z="${id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="${hiZone === id ? 96 : 82}" fill="${c}" stroke="#fff" stroke-width="${hiZone === id ? 16 : 10}"/><text x="${cx}" y="${cy + 36}" text-anchor="middle" class="bn">${shut ? '–' : rank[id] + 1}</text></g>`;
   }
   for (const [nm, [p1, p2]] of Object.entries(LIFTLINES[mapSel])) {
     const l = liftStatus(nm), c = sCol[sCls(l && l.status)];
@@ -767,19 +800,25 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
 let mapLock = null;
 const ZCHAIRS = {bowl: ["Lakeview Triple", "Basin Express", "Great Escape Quad", "Sunnyside Double", "Creekside Express"], lakeside: ["Colburn Triple"], northridge: ["Idyle Our T-Bar", "Cedar Park Express"], stella: ["Stella Express"]};
 // Today, zones you can actually ski rank ahead of closed ones (closed zones keep their order behind them).
-function zonesRanked(r) { const z = r.zones.slice(); if (D.resort && D.report.indexOf(r) === 0) z.sort((a, b) => zoneShut(a.id, r) - zoneShut(b.id, r)); return z; }
-function zoneShut(id, r) { if (!D.resort || D.report.indexOf(r) !== 0) return false; return !(ZCHAIRS[id] || []).some(n => { const l = liftStatus(n); return l && (l.status === 'open' || l.status === 'scheduled'); }); }
+function zonesRanked(r) { const z = r.zones.slice(); if (D.resort) z.sort((a, b) => zoneShut(a.id, r) - zoneShut(b.id, r)); return z; }
+function zoneOpenOn(id, i) {
+  if (!D.resort) return true;
+  const live = (ZCHAIRS[id] || []).some(n => { const l = liftStatus(n); return l && (l.status === 'open' || l.status === 'scheduled'); });
+  const rp = terrain().rep, soon = i >= 1 && rp && (ZCHAIRS[id] || []).some(n => rp.opensTmrw.includes(n));
+  return live || soon;
+}
+function zoneShut(id, r) { return !zoneOpenOn(id, Math.max(0, D.report.indexOf(r))); }
 function zoneReport(r, rank) {
   const box = $('zrep'); box.replaceChildren(); const id = hiZone; if (!id) return;
   const Z = ZN[id], zr = r.zones.find(z => z.id === id) || {why: []}, today = D.report.indexOf(r) === 0 && D.resort, shut = zoneShut(id, r);
-  const hd = el('div','zrh'), bd = el('span','zrb', rank[id] + 1); bd.style.background = RC[rank[id]];
+  const hd = el('div','zrh'), bd = el('span','zrb', shut ? '–' : rank[id] + 1); bd.style.background = RC[rank[id]];
   const tt = el('div'); tt.append(el('b', null, Z.name), el('small', null, 'Faces ' + Z.faces)); hd.append(bd, tt); box.append(hd);
   const why = zr.why.join(' ').toLowerCase(), lines = [];
   const loaded = /loading/.test(why), scoured = /scour/.test(why), crust = /rain crust/.test(why);
-  if (shut) lines.push("Closed. Drool all you want, you're not skiing that shit today.");
+  if (shut) lines.push("Not open. We'll get excited when the resort says it's spinning.");
   else if (today && openRuns().length <= 4 && D.resort.trails.some(t => t.status === 'open' && (t.zone === id || (id === 'bowl' && ZCHAIRS.bowl.includes(t.chair))))) { box.append(el('p','zrt', ribbon(openRuns()))); }
   else if (r.tie) lines.push("Nothing special anywhere, so this is as good as the rest.");
-  if ((!shut || !today) && !(today && openRuns().length <= 4)) {
+  if (!shut && !(today && openRuns().length <= 4)) {
     if (loaded) lines.push("Wind's been stacking snow in here, so it's deeper and wind-packed. This is where the goods are, so go get some.");
     if (scoured) lines.push('Wind is stripping it, so expect firm, scraped snow up top.');
     if (crust) { const L = today ? liftsNow() : null, upHere = L ? L.up.filter(n => (ZCHAIRS[id] || []).includes(n)) : null;
@@ -798,7 +837,7 @@ function zoneReport(r, rank) {
     runs.sort((a, b) => (b.groomed !== 'No') - (a.groomed !== 'No')); }
   const pw = el('div','zrp');
   if (runs.length) { pw.append(el('span','zrk','Poke into')); runs.slice(0, 10).forEach(t => pw.append(el('span','rchip' + (t.groomed !== 'No' ? ' g' : ''), t.name + (t.groomed !== 'No' ? ' · groomed' : '')))); }
-  else if (picks.length) { pw.append(el('span','zrk', shut || !today ? 'The goods, when it opens' : 'Poke into')); picks.forEach(p => pw.append(el('span','rchip', p))); }
+  else if (picks.length && !shut) { pw.append(el('span','zrk', today ? 'Poke into' : 'Where to look')); picks.forEach(p => pw.append(el('span','rchip', p))); }
   box.append(pw);
   if (/past the boundary/i.test(why)) box.append(el('p','zri', 'Out the gates, this is exactly where IPAC flags slab problems. Inside the ropes, patrol has it.'));
 }
@@ -841,12 +880,12 @@ function grid5() {
   const rows = [
     ['Summit', x => [snv(x.b.ss), snowBg(x.b.ss)]],
     ['Village', x => x.b.rv >= 0.02 && x.b.sv < 0.05 ? ['rain', RAIN] : [snv(x.b.sv), snowBg(x.b.sv)]],
-    ['Base', x => x.b.rb >= 0.02 && x.b.sb < 0.05 ? ['rain', RAIN] : [snv(x.b.sb), snowBg(x.b.sb)]],
+    ['Outback', x => x.b.rb >= 0.02 && x.b.sb < 0.05 ? ['rain', RAIN] : [snv(x.b.sb), snowBg(x.b.sb)]],
     ['Summit', x => [f0(x.b.ts) + '°', tempBg(x.b.ts)], false, 'Temp °F'],
     ['Village', x => [f0(x.b.tv) + '°', tempBg(x.b.tv)]],
-    ['Base', x => [f0(x.b.tb) + '°', tempBg(x.b.tb)]],
+    ['Outback', x => [f0(x.b.tb) + '°', tempBg(x.b.tb)]],
     ['Freezing', x => [x.b.fz == null ? '—' : (Math.round(x.b.fz / 100) / 10).toFixed(1) + 'k', x.b.fz > 4700 ? 'color:var(--warm);font-weight:700' : ''], false, 'Freezing & wind'],
-    ['Summit gust', x => [f0(x.b.g), x.b.g >= 40 ? 'color:var(--warm);font-weight:700' : '']]];
+    ['Summit gust', x => [f0(x.b.g), x.b.g >= WH ? 'color:var(--warm);font-weight:700' : '']]];
   const gh = (lab) => { const tr = el('tr','grp'), td = el('td', null, lab); tr.append(td); const f = el('td'); f.colSpan = GT.length; tr.append(f); body.append(tr); };
   gh('Snow, inches');
   rows.forEach(([name, fn, , grp]) => {
@@ -996,10 +1035,10 @@ function skier(x) {
   if (today && !few) {
     const pick = OR.slice().sort((a, c) => (c.groomed !== 'No') - (a.groomed !== 'No')).slice(0, 4).map(t => t.name + (t.groomed !== 'No' ? ' (groomed)' : ''));
     out.push('Go: ' + pick.join(', ') + (L.ch.length ? ' off ' + L.ch.join(' and ') : '') + '.');
-  } else if (!today && day && !day.tie) { const best = (day.zones || [])[0];
-    if (best) out.push('Go: ' + ZN[best.id].name + (((D.report[0].zones || []).find(z => z.id === best.id) || {}).open_runs === 0 ? ', if it opens' : '') + '.'); }
+  } else if (!today && day && !day.tie) { const best = (day.zones || []).find(z => zoneOpenOn(z.id, x.gday));
+    if (best) out.push('Go: ' + ZN[best.id].name + '.'); }
   const tr = day && day.transport;
-  if (b.g >= 40) out.push('Gusts near ' + f0(b.g) + ' mph. ' + (hosed ? 'Even ' + L.ch[0] + ' could go on wind hold.' : 'Wind holds are likely on Lakeview and Great Escape.'));
+  if (b.g >= WH) out.push('Gusts near ' + f0(b.g) + ' mph. ' + (hosed ? 'Even ' + L.ch[0] + ' could go on wind hold.' : 'Wind holds are likely on Lakeview and Great Escape.'));
   else if (b.g >= 28 && tr && tr.mag >= 60 && !hosed) out.push('Ridge wind is scouring the ' + cmp(tr.frm) + ' faces and loading pockets on the ' + cmp(tr.to) + '-facing lees.');
   if (b.vt != null && b.vt < b.tv - 1) out.push(b.vlc >= 60 && b.cc < 60 ? "Inversion: town's socked in fog while you're in the sun. Gloat accordingly." : "Inversion: it's warmer up here than in town.");
   if (b.cc < 50 && b.tv >= 30 && tot < 1 && !rainV) out.push('Sun clock: E faces soften around 10, S by 12:30, W after 2. Chase it clockwise.');
@@ -1013,7 +1052,7 @@ function detail(x) {
   const G = TL.filter(q => q.gday >= 0), pi = G.indexOf(x);
   const sum = el('p','bsum', skier(x));
   const lv = el('div','blv');
-  for (const [nm, ft, sk, tk, rk] of [["Summit","6,389 ft","ss","ts",null],["Village","4,700 ft","sv","tv","rv"],["Base","Outback 3,960 ft","sb","tb","rb"]]) {
+  for (const [nm, ft, sk, tk, rk] of [["Summit","6,389 ft","ss","ts",null],["Village","4,700 ft","sv","tv","rv"],["Outback","3,960 ft","sb","tb","rb"]]) {
     const L = el('div','bl'), n = el('span','nm', nm); n.append(el('small', null, ft)); L.append(n);
     const v = el('span','bv'); if (rk && b[rk] >= 0.02 && b[sk] < 0.05) { v.textContent = b[rk].toFixed(2) + '″ rain'; v.classList.add('rn'); } else v.textContent = sn(b[sk]);
     L.append(v, el('span', 'bt' + (b[tk] > 32 ? ' warm' : ''), f0(b[tk]) + '°')); if (b[sk] >= 0.5) { const [pc, w] = dens(b[tk]); L.append(el('small','bn dn2', '~' + pc + '% · ' + w)); } lv.append(L);
@@ -1031,10 +1070,10 @@ function detail(x) {
   const snowTd = (s, rn) => rn != null && rn >= 0.02 && s < 0.05 ? el('td','rn', 'rain') : el('td', s >= 0.05 ? 'sn' : 'z', s >= 0.05 ? sn(s) : '–');
   const tmpTd = (v) => el('td', v > 32 ? 'rn' : null, f0(v) + '°');
   const g = el('div','mgrid');
-  g.append(mk('Snow', ['Summit','Village','Base'], v => [snowTd(v.ss), snowTd(v.sv, v.rv), snowTd(v.sb, v.rb)], [snowTd(b.ss), snowTd(b.sv, b.rv), snowTd(b.sb, b.rb)]));
-  g.append(mk('Temp', ['Summit','Village','Base'], v => [tmpTd(v.ts), tmpTd(v.tv), tmpTd(v.tb)], [tmpTd(b.ts), tmpTd(b.tv), tmpTd(b.tb)]));
+  g.append(mk('Snow', ['Summit','Village','Outback'], v => [snowTd(v.ss), snowTd(v.sv, v.rv), snowTd(v.sb, v.rb)], [snowTd(b.ss), snowTd(b.sv, b.rv), snowTd(b.sb, b.rb)]));
+  g.append(mk('Temp', ['Summit','Village','Outback'], v => [tmpTd(v.ts), tmpTd(v.tv), tmpTd(v.tb)], [tmpTd(b.ts), tmpTd(b.tv), tmpTd(b.tb)]));
   const fk = v => v == null ? '—' : (Math.round(v / 100) / 10).toFixed(1) + 'k';
-  g.append(mk('Freezing & wind', ['Level','Gust'], v => [el('td', v.fz > 4700 ? 'rn' : null, fk(v.fz)), el('td', v.g >= 40 ? 'rn' : null, f0(v.g))], [el('td', b.fz > 4700 ? 'rn' : null, fk(b.fz)), el('td', b.g >= 40 ? 'rn' : null, f0(b.g))]));
+  g.append(mk('Freezing & wind', ['Level','Gust'], v => [el('td', v.fz > 4700 ? 'rn' : null, fk(v.fz)), el('td', v.g >= WH ? 'rn' : null, f0(v.g))], [el('td', b.fz > 4700 ? 'rn' : null, fk(b.fz)), el('td', b.g >= 40 ? 'rn' : null, f0(b.g))]));
   let note = '';
   if (nm >= 3) { const vals = ms.map(([, v]) => v.ss).sort((a, c) => a - c), med = vals[Math.floor(vals.length / 2)], far = ms.reduce((a, c) => Math.abs(c[1].ss - med) > Math.abs(a[1].ss - med) ? c : a);
     if (Math.abs(far[1].ss - med) >= 0.5) note = 'Outlier: ' + far[0] + ' has ' + sn(far[1].ss) + ' on the summit, vs ' + sn(med) + ' median.'; }
@@ -1059,7 +1098,7 @@ function render() {
   const ds0 = sel === 0 && D.resort ? daySnow(0) : null;
   $('dconf').textContent = r.conf + " confidence · " + (ds0 && ds0.ob != null ? (ds0.ob > 0 ? ds0.ob + "″ measured overnight (" + ds0.src + ") + " : "nothing measured overnight + ") + sn(Math.max(0, ds0.snow - ds0.ob)) + " more in the day forecast" : sn(r.tmed) + " model median, overnight plus day" + (sel > 0 && daySnow(sel).nws && daySnow(sel).nws.hi > 0 ? " · NWS " + daySnow(sel).nws.txt : ""));
   const cw = crowd(r.day, r.tmed); $('dflags').replaceChildren(...r.flags.map(f => el('li', null, f)), Object.assign(el('li', 'crowd c' + cw[0], cw[1])));
-  const tips = (vdict(sel) !== r.verdict ? r.tips.filter(t => !/^Firm day/.test(t)) : r.tips).map(t => planFix(sel, r, t));
+  const tips = (vdict(sel) !== r.verdict ? r.tips.filter(t => !/^Firm day/.test(t)) : r.tips).map(t => planFix(sel, r, t)).filter(Boolean);
   $('tips').replaceChildren(...(tips.length ? tips : ["Nothing special. Ski what's groomed and enjoy it."]).map(t => el('li', null, t)));
   const t = r.transport;
   $('windline').textContent = t && t.mag >= 20 ? `Ridge-level winds out of the ${cmp(t.frm)}, pushing snow toward ${cmp(t.to)}-facing slopes.` : "Light winds. Not much snow is moving around.";
