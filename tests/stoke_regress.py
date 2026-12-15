@@ -42,6 +42,7 @@ check("12/15 1pm: Wednesday not firm from the melt", "firm" not in o["why"][1], 
 check("12/15 1pm: no boilerplate/crust in today's or Wednesday's forecast notes", not re.search(r"boilerplate|crust|ice rink|refreez|refroz", o["grid"][0] + o["grid"][1], re.I), (o["grid"][0] + " || " + o["grid"][1])[:600])
 check("12/15 1pm: Right now panel shows the 9 inches, not just the 2-inch feed", "9″" in o["now"] and "New today" in o["now"], o["now"][:400])
 check("12/15 1pm: village shows the 6 inches the 8 AM update gave the village", re.search(r"New today\s+9″\s[\s\S]*?6″", o["now"]) is not None, o["now"][:400])
+check("12/15 1pm: overnight row matches the report (9 up top, 6 village), not the lagging 0", re.search(r"Overnight\s+9″[\s\S]*?6″", o["now"]) is not None and "lagging" not in o["now"], o["now"][:400])
 check("12/15 1pm: afternoon recap sends you to Pucci's", "Pucci's" in o["sum"][0], o["sum"][0])
 # Same day, but only the 1 PM text in the feed and the 8 AM text in the kept history: must still hold the 9 inches.
 d = fx("2026-12-15-1pm.json"); full = d["resort"]["report"]; d["resort"]["report"] = full.split(" 8 am update:")[0]; d["resort"]["report_history"] = [full]

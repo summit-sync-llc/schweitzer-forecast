@@ -1209,8 +1209,11 @@ function nowStrip() {
   row('Temp', S.TemperatureF != null ? S.TemperatureF + '°' : '–', V.TemperatureF != null ? V.TemperatureF + '°' : '–');
   row('Wind', wind(S), wind(V), gust(S), gust(V));
   const ds0 = D.report && D.report.length ? daySnow(0) : {}, sBad = ds0.summitOK === false && +ss.SinceLiftsClosedIn > 0;
-  const rp0 = D.report && D.report.length ? terrain().rep : null, lagTop = rp0 && !CLOSED && rp0.newTop != null && rp0.newTop > (+ss.SinceLiftsClosedIn || 0);
-  row('Overnight', inch(ss.SinceLiftsClosedIn), inch(sv.SinceLiftsClosedIn), sBad ? 'stake looks stuck, not counted' : lagTop ? 'stake feed lagging the report' : 'since lifts closed', 'since lifts closed');
+  // Overnight = since lifts closed. Before close, the resort's written update today beats a stake feed that lags it.
+  const rp0 = D.report && D.report.length ? terrain().rep : null, rpU = rp0 && rp0.upd ? 'resort ' + rp0.upd.replace(/update/i, '').trim() + ' update' : 'resort report';
+  const ovC = (rep, feed) => !CLOSED && rep != null && rep > (+feed || 0) ? [rep + '″', rpU + ' (stake feed: ' + inch(feed) + ')'] : [inch(feed), null];
+  const oT = ovC(rp0 && rp0.newTop, ss.SinceLiftsClosedIn), oV = ovC(rp0 && rp0.newVil, sv.SinceLiftsClosedIn);
+  row('Overnight', oT[0], oV[0], oT[1] || (sBad ? 'stake looks stuck, not counted' : 'since lifts closed'), oV[1] || 'since lifts closed');
   // One truth for snow: when the resort's own update today says more than its stake feed, show the update's number.
   const rp = D.report && D.report.length ? terrain().rep : null, num = v => v == null || v === '' || isNaN(+v) ? null : +v;
   const top = rp && rp.newTop != null && !CLOSED ? rp.newTop : null, vil = rp && rp.newVil != null && !CLOSED ? rp.newVil : null;
