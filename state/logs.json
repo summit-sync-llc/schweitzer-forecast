@@ -128,11 +128,11 @@
   "2026-12-15": {
    "gust": 37,
    "status": {
-    "Basin Express": "open",
-    "Creekside Express": "open",
-    "Great Escape Quad": "open",
-    "Lakeview Triple": "open",
-    "Musical Carpet": "open",
+    "Basin Express": "scheduled",
+    "Creekside Express": "scheduled",
+    "Great Escape Quad": "scheduled",
+    "Lakeview Triple": "scheduled",
+    "Musical Carpet": "scheduled",
     "Sunnyside Double": "closed",
     "Cedar Park Express": "closed",
     "Colburn Triple": "closed",
@@ -147,6 +147,6 @@
   "2026-12-12": 0.0,
   "2026-12-13": 5.0,
   "2026-12-14": 2.0,
-  "2026-12-15": 2.0
+  "2026-12-15": 8.0
  }
 }
