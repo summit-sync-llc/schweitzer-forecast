@@ -338,16 +338,26 @@ $('gnext').addEventListener('click', () => { const s = $('gscroll'); s.scrollBy(
 // Stoke lines: a pool per mood. The pick rotates with the calendar date and the day you're viewing,
 // so it changes every morning and two days in the same mood never show the same line.
 const SAY = {
-  couch: ["Nothing's open. You're fucked. Couch.", "Zero runs. Go buy a new beanie and cry.", "Mountain's closed. Netflix and wax your skis.", "Nada. Zip. Go shovel your driveway, at least that's snow."],
-  ribbon: ["White ribbon of death. This sucks ass.", "One groomer and a thousand Jerrys. Pass.", "Lap the ribbon, eat a burrito, go home.", "It's a skating rink with a chairlift. Enjoy.", "Bring your knee pads and lower your expectations."],
-  ribbonRain: ["White ribbon of death in the rain. You're fucked.", "One run and it's raining. Who hurt you?", "Wet groomer laps. Bring a trash bag poncho.", "Rain on the ribbon. Hard pass, dude."],
-  bed: ["Snooze button day. Mash it.", "Even the chairlift operators are hungover.", "Go look at the lake from a warm couch.", "Stay in bed. It sucks.", "Hit snooze. Hit it again.", "Your skis don't want to go either.", "Not worth the gas money. Go back to sleep.", "Today's a hard no. Make pancakes."],
-  wet: ["You'll be wetter than a Lake Pend Oreille dock.", "Rain gear day. Leave the good gloves at home.", "Wet, gross, sucks ass.", "Gore-Tex test day. You'll fail.", "Soggy as hell. Bring three pairs of gloves.", "Cascade concrete with a side of drizzle. Yum.", "Swamp skiing. Bring a snorkel."],
-  meh: ["It's skiing. Shitty skiing is still skiing.", "Average as fuck. Bring a flask.", "Not epic. Not tragic. Just Tuesday energy.", "Meh. A shitty ski day still beats work.", "Groomer cruising and hot cocoa. Fine.", "Edges sharp, ego low. Go anyway.", "Not great, not terrible. Get some vert in.", "Corduroy and chill. It'll do.", "Low bar, but it clears it. Barely."],
-  laps: ["Not bad. Better than your inbox.", "Ski a few, eat a burger, call it a win.", "Worth a few laps. Don't get your hopes up.", "Decent. Not life changing, but decent.", "Sneak out for a few hours. Nobody will notice.", "Some soft turns out there if you look.", "Solid B-minus day. Go earn the beer."],
-  good: ["Wake up, it's game day.", "Good enough to fake a dentist appointment.", "Hell yeah. Get after it.", "Wax up, it's on.", "Pow turns are happening. Don't be late.", "Rope drop or regret it.", "This is the good shit. Send it."],
-  sick: ["Phone in a sick day, put on your goggles.", "Your PTO was made for this.", "Call in sick, you degenerate.", "Fake a cough. Grab your skis.", "Your boss will understand. Probably.", "Face shots incoming. Cancel everything.", "Tell work your grandma died. Again."],
-  epic: ["Holy shit. Blower day. Sell the car.", "Snorkel day. Clear your calendar for a week.", "Bottomless. You will cry happy tears.", "Quit your job. This is the one.", "Legendary. Tell your grandkids about it."]
+  couch: ["Nothing's open. You're fucked. Couch.", "Zero runs. Go buy a new beanie and cry.", "Mountain's closed. Netflix and wax your skis.", "Nada. Zip. Go shovel your driveway, at least that's snow.",
+    "Closed. Go stare longingly at the webcam like a weirdo.", "The lifts are napping. So should you.", "No chairs, no runs, no hope. Tune your skis and pray."],
+  ribbon: ["White ribbon of death. This sucks ass.", "One groomer and a thousand Jerrys. Pass.", "Lap the ribbon, eat a burrito, go home.", "It's a skating rink with a chairlift. Enjoy.", "Bring your knee pads and lower your expectations.",
+    "One run. Every gaper in Sandpoint. What could go wrong.", "A conga line with a lift ticket. Hard pass.", "It's less a ski day, more a hostage situation on a groomer."],
+  ribbonRain: ["White ribbon of death in the rain. You're fucked.", "One run and it's raining. Who hurt you?", "Wet groomer laps. Bring a trash bag poncho.", "Rain on the ribbon. Hard pass, dude.",
+    "One wet run. Mother Nature is trolling you personally."],
+  bed: ["Snooze button day. Mash it.", "Even the lifties are hungover.", "Go look at the lake from a warm couch.", "Stay in bed. It sucks.", "Hit snooze. Hit it again.", "Your skis don't want to go either.", "Not worth the gas money. Go back to sleep.", "Today's a hard no. Make pancakes.",
+    "Your bed is softer than the snow. Stay there.", "Skip it. Even the ravens are taking a sick day.", "Save your knees for a day that deserves them."],
+  wet: ["You'll be wetter than a Lake Pend Oreille dock.", "Rain gear day. Leave the good gloves at home.", "Wet, gross, sucks ass.", "Gore-Tex test day. You'll fail.", "Soggy as hell. Bring three pairs of gloves.", "Cascade concrete with a side of drizzle. Yum.", "Swamp skiing. Bring a snorkel.",
+    "It's raining on a ski hill. Read that again.", "Pacific Northwest special: liquid snow. Gross."],
+  meh: ["It's skiing. Shitty skiing is still skiing.", "Average as fuck. Bring a flask.", "Not epic. Not tragic. Just Tuesday energy.", "Meh. A shitty ski day still beats work.", "Groomer cruising and hot cocoa. Fine.", "Edges sharp, ego low. Go anyway.", "Not great, not terrible. Get some vert in.", "Corduroy and chill. It'll do.", "Low bar, but it clears it. Barely.",
+    "Mid. Like your buddy's 'secret stash.'", "It's a participation trophy of a ski day.", "Skiable. That's the nicest thing anyone will say about it.", "Your Instagram won't care, but your legs might."],
+  laps: ["Not bad. Better than your inbox.", "Ski a few, eat a burger, call it a win.", "Worth a few laps. Don't get your hopes up.", "Decent. Not life changing, but decent.", "Sneak out for a few hours. Nobody will notice.", "Some soft turns out there if you look.", "Solid B-minus day. Go earn the beer.",
+    "Good enough to lie about at the bar later.", "Long lunch energy. Tell your boss it's a 'site visit.'", "Not a hero day, but you'll look like one on the groomers."],
+  good: ["Wake up, it's game day.", "Good enough to fake a dentist appointment.", "Hell yeah. Get after it.", "Wax up, it's on.", "Pow turns are happening. Don't be late.", "Rope drop or regret it.", "This is the good shit. Send it.",
+    "If you're reading this in the lift line, respect.", "Your excuses are weaker than the snowpack. Go.", "Leave the laptop. Bring the snack bag."],
+  sick: ["Phone in a sick day, put on your goggles.", "Your PTO was made for this.", "Call in sick, you degenerate.", "Fake a cough. Grab your skis.", "Your boss will understand. Probably.", "Face shots incoming. Cancel everything.", "Tell work your grandma died. Again.",
+    "Cough twice on the 7 AM call. Hang up. Drive.", "Out of office: 'family emergency.' Family = snow.", "Your boss skis too. They'll be in the line ahead of you."],
+  epic: ["Holy shit. Blower day. Sell the car.", "Snorkel day. Clear your calendar for a week.", "Bottomless. You will cry happy tears.", "Quit your job. This is the one.", "Legendary. Tell your grandkids about it.",
+    "This is why you live in North Idaho. Go.", "Divorce-level powder. Worth it."]
 };
 function sayIt(k, i) {
   const P = SAY[k], d0 = new Date(D.report[0].day + 'T12:00:00'), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 864e5);
@@ -577,10 +587,10 @@ function sick() {
   const later = D.report.map((_, i) => ({i, s: stokeScore(i).s})).slice(2).filter(x => x.s >= 5 && x.s > stokeScore(1).s).sort((a, b) => b.s - a.s)[0];
   const laterTxt = later ? ` ${D.report[later.i].label.split(" ")[0]} looks better (${later.s}/10).` : '';
   const todayTxt = k0 >= 6 ? ' Today\'s the day, not tomorrow.' : '';
-  const w = bumped ? `Models say only ${A.median}″ up top by ${A.dow} morning, but NWS calls for ${N.txt}. Split the difference and ` + (wkend ? 'set an alarm anyway.' : 'keep a fake cough in your back pocket.') + laterTxt :
-    (A.level === 'yes' ? `${A.n6} of ${A.n} models put 6″+ on the summit by ${A.dow} morning (median ${A.median}″). ` + (wkend ? 'Set the alarm early and beat the parking lot.' : 'Fake the plague and send it.') :
+  const w = bumped ? `Models say only ${A.median}″ up top by ${A.dow} morning, but NWS calls for ${N.txt}. Somebody's wrong. Keep a fake cough warmed up just in case` + (wkend ? ', and set an alarm.' : '.') + laterTxt :
+    (A.level === 'yes' ? `${A.n6} of ${A.n} models put 6″+ on the summit by ${A.dow} morning (median ${A.median}″). ` + (wkend ? 'Set the alarm early and beat the parking lot.' : 'Fake the plague and send it. Your coworkers will survive.') :
     A.level === 'maybe' ? `Median ${A.median}″ up top by ${A.dow} morning, and only ${A.n6} of ${A.n} models say 6″+. ` + (wkend ? 'Go if you were going anyway.' : 'Keep a fake cough in your back pocket.') :
-    todayTxt.trim() + (todayTxt ? ' ' : '') + `Only ${A.median}″ of new up top by ${A.dow} morning.` + (wkend ? (later ? ' Sleep in.' : ' Groomer day if you go.') : ' Go to work, nerd.') + laterTxt) + (bumped ? '' : nTxt);
+    todayTxt.trim() + (todayTxt ? ' ' : '') + `Only ${A.median}″ of new up top by ${A.dow} morning.` + (wkend ? (later ? ' Sleep in.' : ' Groomer day if you go.') : ' Go to work, nerd. Answer some emails. Feel nothing.') + laterTxt) + (bumped ? '' : nTxt);
   const TR = D.resort ? terrain() : null;
   let cav = '';
   if (lvl !== 'no' && TR) {
@@ -618,12 +628,12 @@ function lede() {
     // Name the best day ahead and the reason, rotating the wording so it never reads the same twice in a row.
     const kb = stokeScore(bi), dn = D.report[bi].label.split(' ')[0], sb = kb.s;
     const rsn = (kb.why2.find(w => /new|soft|bluebird|terrain|schedule|opens/.test(w)) || (D.report[bi].tmed >= 0.3 ? sn(D.report[bi].tmed) + ' in the forecast' : 'nothing falling, just cord')).replace(/^on top of /, 'riding on ');
-    const W = sb >= 7 ? ["Circle " + dn + ": " + rsn + ". That's a " + sb + "/10, so start coughing at work now.", dn + " is the one (" + sb + "/10): " + rsn + ".", "Save your sick day for " + dn + ". " + rsn.replace(/^./, c => c.toUpperCase()) + ", " + sb + "/10."]
-      : sb >= 4 ? ["Next shot worth the gas: " + dn + " (" + sb + "/10), " + rsn + ".", "Keep " + dn + " open: " + rsn + ", " + sb + "/10.", dn + " pencils out at " + sb + "/10 with " + rsn + ".", "If you can only go once, make it " + dn + " (" + sb + "/10). " + rsn.replace(/^./, c => c.toUpperCase()) + "."]
-      : ["Slim pickings ahead. " + dn + " edges it at " + sb + "/10 with " + rsn + ".", "The models are snoring. Least-bad day: " + dn + " (" + sb + "/10), " + rsn + ".", "Nothing big on the radar. " + dn + " wins a weak field at " + sb + "/10."];
+    const W = sb >= 7 ? ["Circle " + dn + ": " + rsn + ". That's a " + sb + "/10, so start practicing your fake cough.", dn + " is the one (" + sb + "/10): " + rsn + ". Tell work you've got 'a thing.'", "Save your sick day for " + dn + ". " + rsn.replace(/^./, c => c.toUpperCase()) + ", " + sb + "/10. Act surprised when it dumps.", dn + " (" + sb + "/10): " + rsn + ". If you miss it, that's a you problem."]
+      : sb >= 4 ? ["Next shot worth the gas: " + dn + " (" + sb + "/10), " + rsn + ".", "Keep " + dn + " open: " + rsn + ", " + sb + "/10. Don't schedule a dentist appointment.", dn + " pencils out at " + sb + "/10 with " + rsn + ". Not a hall-of-famer, but it'll do.", "If you can only go once, make it " + dn + " (" + sb + "/10). " + rsn.replace(/^./, c => c.toUpperCase()) + "."]
+      : ["Slim pickings ahead. " + dn + " edges it at " + sb + "/10 with " + rsn + ".", "The models are snoring. Least-bad day: " + dn + " (" + sb + "/10), " + rsn + ".", "Nothing big on the radar. " + dn + " wins a weak field at " + sb + "/10. Participation trophy."];
     s += (k0.s > sb ? "Today beats anything on the radar. After that, " : '') + W[(Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5) + bi) % W.length].replace(/^./, c => k0.s > sb ? c.toLowerCase() : c);
   }
-  if (k0.s <= 3 && k0.why !== 'couch') s += ' Plan B: ' + barTip(0, 1);
+  if (k0.s <= 3 && k0.why !== 'couch') s += (bi > 0 && stokeScore(bi).s >= 5 ? ' Consolation prize while you wait: ' : ' Plan B: ') + barTip(0, 1);
   $('lede').textContent = s;
 }
 
