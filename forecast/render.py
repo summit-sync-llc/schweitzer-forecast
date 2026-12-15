@@ -404,7 +404,7 @@ function reportInfo() {
   const named = /open/i.test(body) ? openN.filter(n => n.length > 3 && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\']/g, '.') + '\\b', 'i').test(body)) : [];
   // New snow the resort reports in words ("an inch of new snow on the village stake", "picked up 2”", "just a dusting"),
   // from today's newest update only, sentence by sentence. Skips recaps ("we reported 4 inches yesterday") and forecasts.
-  let newIn = null, newWhere = null, newUpd = null;
+  let newIn = null, newWhere = null, newUpd = null, newTop = null, newVil = null;
   if (String(R.updated || '').slice(0, 10) === D.report[0].day) {
     const W = {one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, eighteen: 18, twenty: 20};
     const md = (() => { const d = new Date(D.report[0].day + 'T12:00:00Z'); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); })();
@@ -417,10 +417,13 @@ function reportInfo() {
       for (const st of sents) {
         if (/\b(yesterday|reported|weekend|last week|this week|season|expect(ing|ed)?|forecast|tonight|tomorrow|could|might|calling for)\b/i.test(st)) continue;
         if (!/\b(stake|overnight|last night|new|fresh|picked up|since|storm|this morning|on the ground|fell|dropped|up top|so far|dumping)\b/i.test(st)) continue;
-        let v = null; const m = /(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|eighteen|twenty)\s*(?:"|”|″|''|-?\s?inch(?:es)?)/i.exec(st);
-        if (m) v = isNaN(+m[1]) ? W[m[1].toLowerCase()] : +m[1];
+        let v = null; const ms = [...st.matchAll(/(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|eighteen|twenty)\s*(?:"|”|″|''|-?\s?inch(?:es)?)/gi)];
+        if (ms.length) v = Math.max(...ms.map(m => isNaN(+m[1]) ? W[m[1].toLowerCase()] : +m[1]));
         else if (/\b(an|one) inch\b/i.test(st)) v = 1; else if (/\bhalf an inch\b/i.test(st)) v = 0.5; else if (/\b(dusting|skiff|trace)\b/i.test(st)) v = 0.3;
-        if (v != null && (newIn == null || v > newIn)) { newIn = v; newWhere = /\b(up top|summit)\b/i.test(st) ? 'up top' : /\bvillage\b/i.test(st) ? 'village' : null; newUpd = hdr; }
+        const wh = /\b(up top|summit)\b/i.test(st) ? 'up top' : /\b(village|down low)\b/i.test(st) ? 'village' : null;
+        if (v != null && wh === 'up top' && (newTop == null || v > newTop)) newTop = v;
+        if (v != null && wh === 'village' && (newVil == null || v > newVil)) newVil = v;
+        if (v != null && (newIn == null || v > newIn)) { newIn = v; newWhere = wh; newUpd = hdr; }
       }
 
     }
@@ -433,7 +436,7 @@ function reportInfo() {
   const tClauses = main.split(/[.!?;]+|,\s*(?:and\s+)?|\s+(?:but|and)\s+/).filter(c => !/\btoday\b/.test(c) && tmrRe.test(c));
   const opensTmrw = [...new Set([...R.lifts.map(l => l.name), ...openN].filter(n => n.length > 3 && tClauses.some(c => c.includes(n.toLowerCase()))))];
   const openTmrw = tClauses.length > 0;
-  return {openTmrw, opensTmrw, newIn, newWhere, upd: newUpd || first[0], txt, ups, first, body, named, firm: /\b(boilerplate|refrozen|ice rink|icy|crunchy|(hard|firm)[- ]?(pack(ed)?|snow|surface|conditions|groom\w*|spots?|and fast|in the morning))\b/.test(main) && !/\b(not|no longer|isn.t)\s+(icy|firm|hard)/.test(main), lowtide: /low.?tide|low snow|obstacle|\brocks?\b|stumps?/.test(main),
+  return {openTmrw, opensTmrw, newIn, newWhere, newTop, newVil, upd: newUpd || first[0], txt, ups, first, body, named, firm: /\b(boilerplate|refrozen|ice rink|icy|crunchy|(hard|firm)[- ]?(pack(ed)?|snow|surface|conditions|groom\w*|spots?|and fast|in the morning))\b/.test(main) && !/\b(not|no longer|isn.t)\s+(icy|firm|hard)/.test(main), lowtide: /low.?tide|low snow|obstacle|\brocks?\b|stumps?/.test(main),
     buff: /wind.?buff/.test(main), graupel: /graupel/.test(main), rain: /\brain\b/.test(main) && !/no rain/.test(main), pow: /\b(powder day|fresh snow|new snow|face shots?)\b/.test(main)};
 }
 // Today's terrain picture. cap = the best score this much open terrain can support.
@@ -1098,8 +1101,8 @@ function render() {
   $('dtitle').textContent = r.label;
   $('dverdict').textContent = vdict(sel); $('dverdict').className = 'vd ' + VC[vdict(sel)];
   const ds0 = sel === 0 && D.resort ? daySnow(0) : null;
-  $('dconf').textContent = r.conf + " confidence · " + (ds0 && ds0.ob != null ? (ds0.ob > 0 ? ds0.ob + "″ measured overnight (" + ds0.src + ") + " : "nothing measured overnight + ") + sn(Math.max(0, ds0.snow - ds0.ob)) + " more in the day forecast" : sn(r.tmed) + " model median, overnight plus day" + (sel > 0 && daySnow(sel).nws && daySnow(sel).nws.hi > 0 ? " · NWS " + daySnow(sel).nws.txt : ""));
-  const cw = crowd(r.day, r.tmed); $('dflags').replaceChildren(...r.flags.map(f => el('li', null, f)), Object.assign(el('li', 'crowd c' + cw[0], cw[1])));
+  $('dconf').textContent = r.conf + " confidence · " + (ds0 && ds0.ob != null ? (ds0.ob > 0 ? ds0.ob + "″ measured " + (/stake/.test(ds0.src || "") ? "overnight" : "today") + " (" + ds0.src + ") + " : "nothing measured overnight + ") + sn(Math.max(0, ds0.snow - ds0.ob)) + " more in the day forecast" : sn(r.tmed) + " model median, overnight plus day" + (sel > 0 && daySnow(sel).nws && daySnow(sel).nws.hi > 0 ? " · NWS " + daySnow(sel).nws.txt : ""));
+  const cw = crowd(r.day, daySnow(sel).snow); $('dflags').replaceChildren(...r.flags.map(f => el('li', null, f)), Object.assign(el('li', 'crowd c' + cw[0], cw[1])));
   const tips = (vdict(sel) !== r.verdict ? r.tips.filter(t => !/^Firm day/.test(t)) : r.tips).map(t => planFix(sel, r, t)).filter(Boolean);
   $('tips').replaceChildren(...(tips.length ? tips : ["Nothing special. Ski what's groomed and enjoy it."]).map(t => el('li', null, t)));
   const t = r.transport;
@@ -1206,8 +1209,15 @@ function nowStrip() {
   row('Temp', S.TemperatureF != null ? S.TemperatureF + '°' : '–', V.TemperatureF != null ? V.TemperatureF + '°' : '–');
   row('Wind', wind(S), wind(V), gust(S), gust(V));
   const ds0 = D.report && D.report.length ? daySnow(0) : {}, sBad = ds0.summitOK === false && +ss.SinceLiftsClosedIn > 0;
-  row('Overnight', inch(ss.SinceLiftsClosedIn), inch(sv.SinceLiftsClosedIn), sBad ? 'stake looks stuck, not counted' : 'since lifts closed', 'since lifts closed');
-  row('Last 24 h', inch(ss.Last24HoursIn), inch(sv.Last24HoursIn), inch(ss.Last48HoursIn) + ' in 48 h', inch(sv.Last48HoursIn) + ' in 48 h');
+  const rp0 = D.report && D.report.length ? terrain().rep : null, lagTop = rp0 && !CLOSED && rp0.newTop != null && rp0.newTop > (+ss.SinceLiftsClosedIn || 0);
+  row('Overnight', inch(ss.SinceLiftsClosedIn), inch(sv.SinceLiftsClosedIn), sBad ? 'stake looks stuck, not counted' : lagTop ? 'stake feed lagging the report' : 'since lifts closed', 'since lifts closed');
+  // One truth for snow: when the resort's own update today says more than its stake feed, show the update's number.
+  const rp = D.report && D.report.length ? terrain().rep : null, num = v => v == null || v === '' || isNaN(+v) ? null : +v;
+  const top = rp && rp.newTop != null && !CLOSED ? rp.newTop : null, vil = rp && rp.newVil != null && !CLOSED ? rp.newVil : null;
+  const s24 = num(ss.Last24HoursIn), v24 = num(sv.Last24HoursIn), upd = rp && rp.upd ? 'resort ' + rp.upd.replace(/update/i, '').trim() + ' update' : 'resort report';
+  const cell = (rep, feed) => rep != null && (feed == null || rep > feed) ? rep + '″' : inch(feed);
+  const note = (rep, feed, f48) => rep != null && (feed == null || rep > feed) ? upd + ' (stake feed: ' + inch(feed) + ')' : inch(f48) + ' in 48 h';
+  row(top != null || vil != null ? 'New today' : 'Last 24 h', cell(top, s24), cell(vil, v24), note(top, s24, ss.Last48HoursIn), note(vil, v24, sv.Last48HoursIn));
   row('Snow depth', inch(ss.BaseIn), inch(sv.BaseIn));
   t.append(tb);
   const nf = el('div','nf'), chip = (lab, v) => { if (!v) return; const c = el('span'); c.append(lab + ' ', el('b', null, v)); nf.append(c); };
