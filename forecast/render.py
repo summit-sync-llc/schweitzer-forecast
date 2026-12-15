@@ -590,12 +590,19 @@ function sick() {
   }
   box.append(el('span','q', (wkend ? 'Worth it tomorrow (' : 'Call in sick tomorrow (') + A.dow + ')?'), el('span','a ' + lvl, ans), el('span','w', w + cav));
 }
+// Bias alone hides misses that cancel out (+3 one storm, -3 the next averages to 0). Only a small average miss earns "Dead on".
+function lean(r) {
+  const b = r.bias, m = r.mae;
+  if (m < 1 && Math.abs(b) < 0.5) return 'Dead on';
+  if (Math.abs(b) < m / 2) return 'Swings both ways';
+  return b > 0 ? 'Too snowy by ' + b + '″' : 'Stingy by ' + (-b) + '″';
+}
 function scorecard() {
   const S = D.score, box = $('scorebox'); box.replaceChildren(); if (!S) { box.append(el('p','note',"Scorecard didn't load on this run.")); return; }
   if (!S.table.length) { box.append(el('p', null, `Tracking started. ${S.tracked} forecast${S.tracked === 1 ? '' : 's'} logged, waiting on the resort's next 24-hour snow report to grade them. A storm needs an inch or more up top to count.`)); return; }
   box.append(el('p', null, S.best ? `After ${S.table[0].n} storms, trust ${S.best} at Schweitzer. It's been closest on summit snow.` : `Only ${S.table[0].n} storm${S.table[0].n === 1 ? '' : 's'} graded so far, so no winner yet. Needs three.`));
   const t = el('table','score'), th = el('thead'), hr = el('tr'); ['Model','Storms','Avg miss','Leans'].forEach(c => hr.append(el('th', null, c))); th.append(hr); t.append(th);
-  const bd = el('tbody'); for (const r of S.table) { const tr = el('tr'); tr.append(el('td', null, r.model), el('td', null, r.n), el('td', null, r.mae + '″'), el('td', null, Math.abs(r.bias) < 0.5 ? 'Dead on' : r.bias > 0 ? 'Too snowy by ' + r.bias + '″' : 'Stingy by ' + (-r.bias) + '″')); bd.append(tr); }
+  const bd = el('tbody'); for (const r of S.table) { const tr = el('tr'); tr.append(el('td', null, r.model), el('td', null, r.n), el('td', null, r.mae + '″'), el('td', null, lean(r))); bd.append(tr); }
   t.append(bd); const w = el('div','scroll'); w.append(t); box.append(w);
 }
 function lede() {
