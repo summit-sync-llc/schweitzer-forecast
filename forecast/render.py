@@ -7,8 +7,14 @@ def write(out, data):
     sn = lambda x: "0" if x < 0.05 else f"{x:.1f}"
     zn = {z["id"]: z["name"] for z in data["zones"]}
     lines = [f"Schweitzer, {data['generated_label']}"]
+    R0 = data.get("resort") or {}
+    live = {l["name"] for l in R0.get("lifts", []) if l["status"] in ("open", "scheduled")}
+    ZC = {"bowl": ["Lakeview Triple", "Basin Express", "Great Escape Quad", "Sunnyside Double", "Creekside Express"], "lakeside": ["Colburn Triple"], "northridge": ["Idyle Our T-Bar", "Cedar Park Express"], "stella": ["Stella Express"]}
+    def best(d):
+        zs = [z for z in d["zones"] if not live or any(c in live for c in ZC.get(z["id"], []))] or d["zones"]
+        return zn[zs[0]["id"]]
     for d in r:
-        lines.append(f"{d['dow']}: {d['verdict']} ({d['conf']}), {sn(d['tmed'])}\" model median, " + ("no standout zone" if d.get("tie") else f"best bet {zn[d['zones'][0]['id']]}") + (f" ⚠️ {'; '.join(d['flags'])}" if d['flags'] else ""))
+        lines.append(f"{d['dow']}: {d['verdict']} ({d['conf']}), {sn(d['tmed'])}\" model median, " + ("no standout zone" if d.get("tie") else f"best bet {best(d)}") + (f" ⚠️ {'; '.join(d['flags'])}" if d['flags'] else ""))
     if data.get("avy"):
         dz = data["avy"]["danger"].get("current", {})
         lines.append(f"IPAC Selkirks today: {dz.get('upper','?')} upper / {dz.get('middle','?')} middle / {dz.get('lower','?')} lower")
@@ -393,17 +399,23 @@ function reportInfo() {
   const named = /open/i.test(body) ? openN.filter(n => n.length > 3 && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\']/g, '.') + '\\b', 'i').test(body)) : [];
   // New snow the resort reports in words ("an inch of new snow on the village stake", "picked up 2”", "just a dusting"),
   // from today's newest update only, sentence by sentence. Skips recaps ("we reported 4 inches yesterday") and forecasts.
-  let newIn = null;
+  let newIn = null, newWhere = null, newUpd = null;
   if (String(R.updated || '').slice(0, 10) === D.report[0].day) {
-    const sents = first[1].split(/Mountain Deals:|As a friendly reminder/i)[0].split(/(?<=[.!?])\s+/);
-    for (const st of sents) {
-      if (/\b(yesterday|reported|weekend|last week|this week|season|so far|expect(ing|ed)?|forecast|tonight|tomorrow|could|might|calling for)\b/i.test(st)) continue;
-      if (!/\b(stake|overnight|last night|new|fresh|picked up|since|storm|this morning|on the ground|fell|dropped)\b/i.test(st)) continue;
-      const m = /(\d+(?:\.\d+)?)\s*(?:"|”|″|''|-?\s?inch(?:es)?)/i.exec(st);
-      if (m) { newIn = +m[1]; break; }
-      if (/\b(an|one) inch\b/i.test(st)) { newIn = 1; break; }
-      if (/\bhalf an inch\b/i.test(st)) { newIn = 0.5; break; }
-      if (/\b(dusting|skiff|trace)\b/i.test(st)) { newIn = 0.3; break; }
+    const W = {one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, eighteen: 18, twenty: 20};
+    const md = (() => { const d = new Date(D.report[0].day + 'T12:00:00Z'); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); })();
+    for (const [hdr, body0] of ups) {
+      // stop at an update stamped with another date (yesterday's text left in the report)
+      const dm = /(\d{1,2})\/(\d{1,2})/.exec(hdr + ' ' + body0.slice(0, 20)); if (dm && dm[1] + '/' + dm[2] !== md) break;
+      const sents = body0.split(/Mountain Deals:|As a friendly reminder/i)[0].split(/(?<=[.!?])\s+/);
+      for (const st of sents) {
+        if (/\b(yesterday|reported|weekend|last week|this week|season|expect(ing|ed)?|forecast|tonight|tomorrow|could|might|calling for)\b/i.test(st)) continue;
+        if (!/\b(stake|overnight|last night|new|fresh|picked up|since|storm|this morning|on the ground|fell|dropped|up top|so far|dumping)\b/i.test(st)) continue;
+        let v = null; const m = /(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|eighteen|twenty)\s*(?:"|”|″|''|-?\s?inch(?:es)?)/i.exec(st);
+        if (m) v = isNaN(+m[1]) ? W[m[1].toLowerCase()] : +m[1];
+        else if (/\b(an|one) inch\b/i.test(st)) v = 1; else if (/\bhalf an inch\b/i.test(st)) v = 0.5; else if (/\b(dusting|skiff|trace)\b/i.test(st)) v = 0.3;
+        if (v != null && (newIn == null || v > newIn)) { newIn = v; newWhere = /\b(up top|summit)\b/i.test(st) ? 'up top' : /\bvillage\b/i.test(st) ? 'village' : null; newUpd = hdr; }
+      }
+      if (newIn != null && newIn >= 1 && hdr !== ups[0][0]) break; // newest update with a real number wins over older ones
     }
   }
   // Terrain the report says opens tomorrow: "tomorrow" or tomorrow's weekday, never a dated header about today.
@@ -414,7 +426,7 @@ function reportInfo() {
   const tClauses = main.split(/[.!?;]+|,\s*(?:and\s+)?|\s+(?:but|and)\s+/).filter(c => !/\btoday\b/.test(c) && tmrRe.test(c));
   const opensTmrw = [...new Set([...R.lifts.map(l => l.name), ...openN].filter(n => n.length > 3 && tClauses.some(c => c.includes(n.toLowerCase()))))];
   const openTmrw = tClauses.length > 0;
-  return {openTmrw, opensTmrw, newIn, upd: first[0], txt, ups, first, body, named, firm: /\b(boilerplate|refrozen|ice rink|icy|crunchy|(hard|firm)[- ]?(pack(ed)?|snow|surface|conditions|groom\w*|spots?|and fast|in the morning))\b/.test(main) && !/\b(not|no longer|isn.t)\s+(icy|firm|hard)/.test(main), lowtide: /low.?tide|low snow|obstacle|\brocks?\b|stumps?/.test(main),
+  return {openTmrw, opensTmrw, newIn, newWhere, upd: newUpd || first[0], txt, ups, first, body, named, firm: /\b(boilerplate|refrozen|ice rink|icy|crunchy|(hard|firm)[- ]?(pack(ed)?|snow|surface|conditions|groom\w*|spots?|and fast|in the morning))\b/.test(main) && !/\b(not|no longer|isn.t)\s+(icy|firm|hard)/.test(main), lowtide: /low.?tide|low snow|obstacle|\brocks?\b|stumps?/.test(main),
     buff: /wind.?buff/.test(main), graupel: /graupel/.test(main), rain: /\brain\b/.test(main) && !/no rain/.test(main), pow: /\b(powder day|fresh snow|new snow|face shots?)\b/.test(main)};
 }
 // Today's terrain picture. cap = the best score this much open terrain can support.
@@ -464,8 +476,8 @@ function daySnow(i) {
     summitOK = sS != null && !stuck && (modelOv >= 1 || vS >= 1 || (rIn != null && rIn >= sS / 2));
     if (EVE) { // after close the stakes are measuring TONIGHT; today's snow is the 24 h total minus what fell since close
       ob = rIn != null ? rIn : Math.max(0, (num(VA.Last24HoursIn) || 0) - (vS || 0)); src = rIn != null ? 'resort report' : 'village 24 h, minus tonight';
-    } else if (rIn != null) { ob = summitOK && !hosed ? Math.max(rIn, sS) : rIn; src = ob === rIn ? 'resort ' + (rp0.upd ? rp0.upd.replace(/update/i, '').trim() + ' update' : 'report') : 'summit stake'; }
-    else if (summitOK && !hosed) { ob = sS; src = 'summit stake'; }
+    } else if (rIn != null) { ob = summitOK && !hosed ? Math.max(rIn, sS) : rIn; src = ob === rIn ? 'resort ' + (rp0.upd ? rp0.upd.replace(/update/i, '').trim() + ' update' : 'report') + (rp0.newWhere === 'up top' ? ', up top' : '') : 'summit stake'; }
+    else if (summitOK && !hosed) { ob = Math.max(sS, vS || 0); src = sS >= (vS || 0) ? 'summit stake' : 'village stake (summit stake reads ' + sS + '″)'; }
     else if (vS != null) { ob = vS; src = 'village stake'; }
     else ob = 0;
     const v48 = num(VA.Last48HoursIn), p48 = summitOK && !hosed && s48 != null ? Math.max(s48, v48 || 0) : v48;
@@ -484,7 +496,8 @@ function daySnow(i) {
     if (tonight != null && tonight > 0) snow = Math.max(snow, tonight + ['AM','Mid','PM'].reduce((a, k) => a + (r.blocks[k] ? r.blocks[k].ss : 0), 0));
   }
   // A real melt: the village well above freezing, or rain that isn't just mixing at 32.
-  const melt = BL.some(b => b.tv > 34 || (b.rv >= 0.1 && b.tv > 33));
+  const vObs = i === 0 && D.resort && D.resort.obs && D.resort.obs.village ? +D.resort.obs.village.TemperatureF : null;
+  const melt = BL.some(b => b.tv > 34 || (b.rv >= 0.1 && b.tv > 33)) && !(i === 0 && ob >= 3 && vObs != null && vObs <= 32);
   return (_ds[i] = {snow, ob, rIn, src, prior, summitOK, hosed, melt, nws, tonight, model: BL.reduce((a, b) => a + (hosed ? b.sv : b.ss), 0)});
 }
 // The build's verdict only sees model snow. Today, if the resort measured enough new plus recent soft snow, it isn't "Firm".
@@ -495,16 +508,18 @@ function stokeScore(i) {
   const DS = daySnow(i), snow = DS.snow, ob = DS.ob, P48 = D.past48;
   // Recent snow still sitting there (cold, no melt since): half of yesterday's, a quarter of the day before.
   let carry = 0;
-  if (i === 0) carry = P48 && !(P48.tvmax > 33 || P48.rv > 0.05) ? 0.4 * (DS.prior ? Math.max(0, DS.prior.tot - (ob || 0)) : (P48.ss || 0)) : 0;
+  // A thaw or rain early in the 48 h window doesn't matter once 3″+ of new snow has buried it.
+  const buried = i === 0 && (ob >= 3 || (DS.prior && (DS.prior.v24 || 0) >= 3));
+  if (i === 0) carry = P48 && (buried || !(P48.tvmax > 33 || P48.rv > 0.05)) ? 0.4 * (DS.prior ? Math.max(0, DS.prior.tot - (ob || 0)) : (P48.ss || 0)) : 0;
   else { const p1 = daySnow(i - 1); if (!p1.melt) { carry = 0.4 * p1.snow; if (i >= 2) { const p2 = daySnow(i - 2); if (!p2.melt) carry += 0.2 * p2.snow; } } }
   const eff = snow + carry;
-  if (isToday && ob != null) why2.push(ob >= 1 ? ob + '″ new overnight (' + DS.src + ')' : ob > 0 ? 'a dusting overnight (' + DS.src + ')' : 'no new snow overnight (' + DS.src + ')');
+  if (isToday && ob != null) why2.push(ob >= 1 ? ob + '″ new ' + (/stake/.test(DS.src) ? 'overnight' : 'today') + ' (' + DS.src + ')' : ob > 0 ? 'a dusting overnight (' + DS.src + ')' : 'no new snow overnight (' + DS.src + ')');
   else if (snow >= 0.3) why2.push(sn(snow) + ' new' + (DS.nws && DS.nws.full && DS.nws.hi > 0 ? ' (NWS + models)' : ''));
   if (isToday && DS.prior && DS.prior.tot >= 1) why2.push((DS.prior.v24 != null && DS.prior.where === 'village' ? DS.prior.v24 + '″ last 24 h, ' : '') + DS.prior.tot + '″ last 48 h at the ' + DS.prior.where + (carry >= 1 ? ', still soft' : ''));
   else if (carry >= 1) why2.push('on top of ' + sn(carry) + ' still soft from the last two days');
   // Surface: a thaw or rain with less than 3 inches on top since then skis like boilerplate.
   const thaw48 = !!P48 && (P48.tvmax > 33 || P48.rv > 0.05);
-  const prevMelt = i === 0 ? thaw48 : daySnow(i - 1).melt || (i === 1 && thaw48 && daySnow(0).snow < 3);
+  const prevMelt = i === 0 ? thaw48 && !buried : daySnow(i - 1).melt || (i === 1 && thaw48 && daySnow(0).snow < 3);
   const firmRisk = (prevMelt || (isToday && TR && TR.rep && TR.rep.firm)) && eff < 3;
   const rain = ['AM','Mid','PM'].some(k => r.blocks[k] && r.blocks[k].rv >= 0.03 && r.blocks[k].sv < 0.05);
   let gust = Math.max(...BL.map(b => b.g || 0));
