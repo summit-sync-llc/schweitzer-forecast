@@ -337,8 +337,8 @@ function jump(smooth) {
   const sc = $('gscroll'), t = $('grid5'), c = t.querySelector('td[data-i="' + selB + '"]'), lab = t.querySelector('tbody td'); if (!c) return;
   sc.scrollTo({left: Math.max(0, c.offsetLeft - (lab ? lab.offsetWidth : 0) - 4), behavior: smooth ? 'smooth' : 'auto'});
 }
-function pick(i) { sel = i; try { localStorage.setItem('schw-day', i); } catch (e) {} selB = firstOf(i); render(); grid5(); jump(true); stoke(); }
-function pickB(k) { selB = k; const G = TL.filter(x => x.gday >= 0); if (G[k] && G[k].gday !== sel && G[k].gday < D.report.length) { sel = G[k].gday; try { localStorage.setItem('schw-day', sel); } catch (e) {} render(); } grid5(); }
+function pick(i) { sel = i; try { localStorage.setItem('schw-day', i); } catch (e) {} selB = firstOf(i); render(); grid5(); jump(true); stoke(); lede(); }
+function pickB(k) { selB = k; const G = TL.filter(x => x.gday >= 0); if (G[k] && G[k].gday !== sel && G[k].gday < D.report.length) { sel = G[k].gday; try { localStorage.setItem('schw-day', sel); } catch (e) {} render(); stoke(); lede(); } grid5(); }
 $('gprev').addEventListener('click', () => { const s = $('gscroll'); s.scrollBy({left: -(s.clientWidth * 0.7), behavior: 'smooth'}); });
 $('gnext').addEventListener('click', () => { const s = $('gscroll'); s.scrollBy({left: s.clientWidth * 0.7, behavior: 'smooth'}); });
 // Stoke lines: a pool per mood. The pick rotates with the calendar date and the day you're viewing,
@@ -488,7 +488,7 @@ function daySnow(i) {
   return (_ds[i] = {snow, ob, rIn, src, prior, summitOK, hosed, melt, nws, tonight, model: BL.reduce((a, b) => a + (hosed ? b.sv : b.ss), 0)});
 }
 // The build's verdict only sees model snow. Today, if the resort measured enough new plus recent soft snow, it isn't "Firm".
-function vdict(i) { const r = D.report[i]; if (r.verdict !== 'Firm' || (i === 0 && !D.resort)) return r.verdict; return stokeScore(i).snow >= 2 ? 'Good' : r.verdict; }
+function vdict(i) { const r = D.report[i]; if (r.verdict !== 'Firm' || (i === 0 && !D.resort)) return r.verdict; return stokeScore(i).snow >= 1.5 ? 'Good' : r.verdict; }
 function stokeScore(i) {
   const r = D.report[i], isToday = i === 0 && !!D.resort, TR = D.resort ? terrain() : null, OR = isToday ? TR.OR : null, L = TR ? TR.L : null;
   const BL = [r.ov, ...['AM','Mid','PM'].map(k => r.blocks[k])].filter(Boolean), why2 = [];
@@ -565,7 +565,7 @@ function dayStory(i) {
   if (i === 1 && rp && rp.openTmrw) out.push(['Opening:', (rp.opensTmrw.length ? rp.opensTmrw.join(', ') + ' scheduled to open' : 'more terrain scheduled') + upd]);
   if (i === 0 && CLOSED && rp) { const lw = (rp.first[1] || '').split(/Mountain Deals:|As a friendly reminder/i)[0].split(/(?<=[.!?])\s+/).filter(t => /\btoday\b/i.test(t) && !/\b(tomorrow|NOAA|NWS|tonight)\b/i.test(t)).slice(0, 2).join(' ');
     if (lw) out.push(['How it went:', '“' + lw + '”' + upd]); }
-  if (i === 0 && DS.ob != null) out.push([EVE ? 'New snow today:' : 'Overnight:', (DS.ob > 0 ? DS.ob + '″ (' + DS.src + ')' : 'nothing new (' + DS.src + ')') + (DS.prior ? ' · ' + DS.prior.tot + '″ in the last 48 h at the ' + DS.prior.where : '')]);
+  if (i === 0 && DS.ob != null && !(EVE && !DS.ob)) out.push([EVE ? 'New snow today:' : 'Overnight:', (DS.ob > 0 ? DS.ob + '″ (' + DS.src + ')' : 'nothing new (' + DS.src + ')') + (DS.prior ? ' · ' + DS.prior.tot + '″ in the last 48 h at the ' + DS.prior.where : '')]);
   if (i >= 1) {
     const N = DS.nws;
     out.push(['Snow on the way:', N && N.hi > 0 ? 'NWS ' + N.txt + ' · models ' + sn(DS.model) + ' up top for the day · scoring it at ' + sn(DS.snow)
@@ -634,6 +634,51 @@ function scorecard() {
   const bd = el('tbody'); for (const r of S.table) { const tr = el('tr'); tr.append(el('td', null, r.model), el('td', null, r.n), el('td', null, r.mae + '″'), el('td', null, lean(r))); bd.append(tr); }
   t.append(bd); const w = el('div','scroll'); w.append(t); box.append(w);
 }
+// Tapping a day swaps the headline paragraph for that day's story: score, snow, what's opening, sky and wind, the plan, a parting shot.
+const SUMQ = {
+  low: ["Lower your expectations and your center of gravity.", "Bring a flask and a sense of humor.", "It's a ski day the way a gas station hot dog is dinner.", "Skiable, technically. Like how a Honda Civic is a race car."],
+  mid: ["Not a story you'll tell, but a day you won't regret.", "Solid. Go earn the burger.", "Good enough to ditch a meeting, not good enough to ditch your kid's recital.", "B-grade fun. Still beats every day you spend in an office."],
+  good: ["Go. Leave your excuses in the truck.", "Worth burning a vacation day on. Barely, but yes.", "Good enough to make your coworkers hate you.", "Skip the gym. This counts as leg day."],
+  high: ["Charge your phone, wax your boards, lie to your boss.", "This is the one you'll brag about at Pucci's.", "Set three alarms. The first chair waits for no one.", "If you miss this, sell your skis on Facebook Marketplace."]
+};
+// Build-side tips can send you to a zone whose chair isn't running. Tomorrow (lift schedule known): reroute to the best zone
+// that is. Later days: say it depends on the chair.
+function planFix(i, r, t) {
+  if (!D.resort) return t;
+  const shut = id => !(ZCHAIRS[id] || []).some(n => { const l = liftStatus(n); return l && (l.status === 'open' || l.status === 'scheduled'); });
+  const z = r.zones.find(z => t.includes(ZN[z.id].name)); if (!z || !shut(z.id)) return t;
+  const chair = (ZCHAIRS[z.id] || [])[0] || 'its chair';
+  if (i <= 1) { const alt = r.zones.find(q => !shut(q.id)); return alt ? 'Be on the first chair and go straight to ' + ZN[alt.id].name + ' while it\'s untracked. ' + ZN[z.id].name + ' would ski better, but it stays roped until ' + chair + ' spins.' : t; }
+  return t.replace(/\.$/, '') + ', if ' + chair + ' is running by then.';
+}
+function daySum(i) {
+  const r = D.report[i], k = stokeScore(i), DS = daySnow(i), rp = D.resort ? terrain().rep : null, dn = r.label.split(' ')[0];
+  const recap = CLOSED && i === 0, name = recap ? "Today's recap" : EVE && i === 1 ? 'Tomorrow' : dn, out = [];
+  out.push(name + (recap ? ': it was a ' : ': ') + k.s + '/10, ' + GW(k.s).toLowerCase() + '.');
+  if (recap) {
+    if (DS.ob > 0) out.push(DS.ob + '″ fell (' + DS.src + ').');
+    const lw = rp ? (rp.first[1] || '').split(/Mountain Deals:|As a friendly reminder/i)[0].split(/(?<=[.!?])\s+/).filter(t => /\btoday\b/i.test(t) && !/\b(tomorrow|NOAA|NWS|tonight)\b/i.test(t))[0] : null;
+    if (lw) out.push('The resort says: “' + lw + '”');
+  } else {
+    const N = DS.nws, carry = k.why2.find(w => /still soft/.test(w));
+    if (DS.snow >= 0.3) out.push(sn(DS.snow) + ' of new snow' + (N && N.full && N.hi > 0 ? ' (NWS calls ' + N.txt + ', models ' + sn(DS.model) + ')' : '') + (DS.tonight > 0 ? ', and ' + DS.tonight + '″ is already on the stake' : '') + '.');
+    else { const pv = i > 0 ? daySnow(i - 1) : null, pn = i > 0 ? (i === 1 && !CLOSED ? 'today' : D.report[i - 1].label.split(' ')[0]) : null;
+      const soft = !carry ? null : i === 0 && DS.prior && DS.prior.tot >= 1 ? 'the ' + DS.prior.tot + '″ from the last 48 h is' : pv && pv.snow >= 1 ? pn.replace(/^./, c => c.toUpperCase()) + '\'s ' + sn(pv.snow) + ' is' : 'the last couple days\' snow is';
+      out.push(soft ? 'No new snow, but ' + soft + ' still soft.' : 'No new snow. Corduroy and whatever the cats left you.'); }
+    if (i === 1 && rp && rp.openTmrw) out.push((rp.opensTmrw.length ? rp.opensTmrw.join(' and ') + (rp.opensTmrw.length > 1 ? ' open' : ' opens') : 'More terrain opens') + ', so there\'s fresh real estate to burn.');
+    if (i === 0 && rp && rp.named.length) out.push('Just opened: ' + rp.named.slice(0, 4).join(', ') + '.');
+  }
+  const flag = w => k.why2.find(x => x.startsWith(w));
+  if (flag('bluebird')) out.push(recap ? 'Bluebird, at least.' : 'Bluebird, so bring the good sunglasses.');
+  else if (flag('flat light')) out.push(recap ? 'Flat light all day. Skiing by Braille.' : 'Flat light, so ski the trees or ski by Braille.');
+  const g = flag('gusts'); if (g && !recap) out.push(g.replace('gusts', 'Gusts') + ' up top, so upper chairs could go on wind hold.');
+  if (!recap && (flag('boilerplate') || flag('resort calls it firm'))) out.push('It\'s firm. Sharpen your edges or sharpen your excuses.');
+  if (flag('rain')) out.push('And it\'s raining. On a ski hill. Cool cool cool.');
+  if (!recap) { const tips = vdict(i) !== r.verdict ? r.tips.filter(t => !/^Firm day/.test(t)) : r.tips, t0 = tips.find(t => !/^Flat light|^No zone/.test(t)); if (t0) out.push('Plan: ' + planFix(i, r, t0.split(/ Running:/)[0])); }
+  const Q = SUMQ[k.s <= 3 ? 'low' : k.s <= 5 ? 'mid' : k.s <= 7 ? 'good' : 'high'], d0 = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5);
+  out.push(Q[(d0 + i) % Q.length]);
+  return out.join(' ');
+}
 function lede() {
   const b0 = CLOSED ? 1 : 0, t = D.report[b0], k0 = stokeScore(b0), sc = D.report.map((_, i) => stokeScore(i).s);
   let s = EVE ? "Lifts are closed. Tomorrow's a " + k0.s + "/10" : STALE ? "Today's a " + k0.s + "/10" : "Today's a " + k0.s + "/10. ";
@@ -643,6 +688,7 @@ function lede() {
   else if (rainFlag) s += rainFlag + '. Gross. ';
   else if (!CLOSED && k0.s >= 7) s += "Quit reading and go. ";
   const RI = D.resort ? reportInfo() : null; if (!CLOSED && RI && RI.named.length) s += 'Just opened: ' + RI.named.join(', ') + '. ';
+  let ahead = '';
   let bi = -1; for (let i = b0 + 1; i < sc.length; i++) if (bi < 0 || sc[i] > sc[bi]) bi = i;
   if (bi > b0) {
     // Name the best day ahead and the reason, rotating the wording so it never reads the same twice in a row.
@@ -652,10 +698,12 @@ function lede() {
       : sb >= 4 ? ["Next shot worth the gas: " + dn + " (" + sb + "/10), " + rsn + ".", "Keep " + dn + " open: " + rsn + ", " + sb + "/10. Don't schedule a dentist appointment.", dn + " pencils out at " + sb + "/10 with " + rsn + ". Not a hall-of-famer, but it'll do.", "If you can only go once, make it " + dn + " (" + sb + "/10). " + rsn.replace(/^./, c => c.toUpperCase()) + "."]
       : ["Slim pickings ahead. " + dn + " edges it at " + sb + "/10 with " + rsn + ".", "The models are snoring. Least-bad day: " + dn + " (" + sb + "/10), " + rsn + ".", "Nothing big on the radar. " + dn + " wins a weak field at " + sb + "/10. Participation trophy."];
     const wl = sb === k0.s ? dn + " matches it at " + sb + "/10: " + rsn + ". Two shots, no excuses." : W[(Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5) + bi) % W.length];
-    s += (k0.s > sb ? (EVE ? "Tomorrow" : "Today") + " beats anything else on the radar. After that, " + (/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(wl) ? wl : wl.replace(/^./, c => c.toLowerCase())) : wl);
+    ahead = (k0.s > sb ? (EVE ? "Tomorrow" : "Today") + " beats anything else on the radar. After that, " + (/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(wl) ? wl : wl.replace(/^./, c => c.toLowerCase())) : wl);
+    s += ahead;
   }
   if (!CLOSED && k0.s <= 3 && k0.why !== 'couch') s += (bi > b0 && stokeScore(bi).s >= 5 ? ' Consolation prize while you wait: ' : ' Plan B: ') + barTip(0, 1);
-  $('lede').textContent = s;
+  const pb = !CLOSED && k0.s <= 3 && k0.why !== 'couch' ? (bi > b0 && stokeScore(bi).s >= 5 ? ' Consolation prize while you wait: ' : ' Plan B: ') + barTip(0, 1) : '';
+  $('lede').textContent = sel === b0 ? (EVE ? 'Lifts are closed. ' : '') + daySum(b0) + (ahead ? ' Looking ahead: ' + ahead : '') + pb : daySum(sel);
 }
 
 const ZPOLY = {"bowl": {"bowl": [[30, 745], [330, 385], [1290, 305], [1310, 420], [1440, 520], [1590, 640], [1200, 860], [940, 930], [760, 950], [330, 880]]}, "outback": {"lakeside": [[700, 285], [1000, 240], [1125, 275], [1090, 520], [1020, 620], [830, 700], [760, 600], [730, 430]], "northridge": [[1150, 285], [1640, 370], [1645, 780], [1510, 900], [1330, 830], [1250, 620], [1110, 520]], "stella": [[360, 680], [520, 640], [800, 770], [880, 1050], [930, 1300], [850, 1340], [400, 1330], [150, 1250], [200, 800]]}};
@@ -996,7 +1044,7 @@ function render() {
   const ds0 = sel === 0 && D.resort ? daySnow(0) : null;
   $('dconf').textContent = r.conf + " confidence · " + (ds0 && ds0.ob != null ? (ds0.ob > 0 ? ds0.ob + "″ measured overnight (" + ds0.src + ") + " : "nothing measured overnight + ") + sn(Math.max(0, ds0.snow - ds0.ob)) + " more in the day forecast" : sn(r.tmed) + " model median, overnight plus day" + (sel > 0 && daySnow(sel).nws && daySnow(sel).nws.hi > 0 ? " · NWS " + daySnow(sel).nws.txt : ""));
   const cw = crowd(r.day, r.tmed); $('dflags').replaceChildren(...r.flags.map(f => el('li', null, f)), Object.assign(el('li', 'crowd c' + cw[0], cw[1])));
-  const tips = vdict(sel) !== r.verdict ? r.tips.filter(t => !/^Firm day/.test(t)) : r.tips;
+  const tips = (vdict(sel) !== r.verdict ? r.tips.filter(t => !/^Firm day/.test(t)) : r.tips).map(t => planFix(sel, r, t));
   $('tips').replaceChildren(...(tips.length ? tips : ["Nothing special. Ski what's groomed and enjoy it."]).map(t => el('li', null, t)));
   const t = r.transport;
   $('windline').textContent = t && t.mag >= 20 ? `Ridge-level winds out of the ${cmp(t.frm)}, pushing snow toward ${cmp(t.to)}-facing slopes.` : "Light winds. Not much snow is moving around.";
