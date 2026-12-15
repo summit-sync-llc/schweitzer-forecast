@@ -814,7 +814,7 @@ function zoneReport(r, rank) {
   const hd = el('div','zrh'), bd = el('span','zrb', shut ? '–' : rank[id] + 1); bd.style.background = RC[rank[id]];
   const tt = el('div'); tt.append(el('b', null, Z.name), el('small', null, 'Faces ' + Z.faces)); hd.append(bd, tt); box.append(hd);
   const why = zr.why.join(' ').toLowerCase(), lines = [];
-  const loaded = /loading/.test(why), scoured = /scour/.test(why), crust = /rain crust/.test(why);
+  const loaded = /loading/.test(why), scoured = /scour/.test(why), crust = /rain crust/.test(why) && !(D.resort && D.report.indexOf(r) <= 1 && (daySnow(0).ob || 0) >= 3);
   if (shut) lines.push("Not open. We'll get excited when the resort says it's spinning.");
   else if (today && openRuns().length <= 4 && D.resort.trails.some(t => t.status === 'open' && (t.zone === id || (id === 'bowl' && ZCHAIRS.bowl.includes(t.chair))))) { box.append(el('p','zrt', ribbon(openRuns()))); }
   else if (r.tie) lines.push("Nothing special anywhere, so this is as good as the rest.");
@@ -998,7 +998,9 @@ function skier(x) {
   const OR = today ? openRuns() : null, few = !!OR && OR.length > 0 && OR.length <= 4;
   const lowOnly = hosed && !night, S = q => lowOnly ? (q.b.sv || 0) : (q.b.ss || 0), place = lowOnly ? " on what's open" : ' up top';
   const recent = back(3).reduce((a, q) => a + S(q), 0), now = S(x), tot = now + recent;
-  const P48 = D.past48, crust = (back(8).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) || (i < 6 && !!P48 && (P48.tvmax > 33 || P48.rv > 0.05) && back(8).reduce((a, q) => a + (q.b.ss || 0), 0) < 3)) && b.tv < 32;
+  // 3″+ measured today buries whatever thaw or rain the models had earlier: no crust/boilerplate talk through tomorrow.
+  const buriedNow = !!D.resort && x.gday >= 0 && x.gday <= 1 && (daySnow(0).ob || 0) >= 3;
+  const P48 = D.past48, crust = !buriedNow && (back(8).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) || (i < 6 && !!P48 && (P48.tvmax > 33 || P48.rv > 0.05) && back(8).reduce((a, q) => a + (q.b.ss || 0), 0) < 3)) && b.tv < 32;
   const windy = back(3).concat([x]).some(q => q.b.g >= 25);
   const T = lowOnly ? b.tv : b.ts, rainV = b.rv >= 0.02 && b.sv < 0.05, rainB = b.rb >= 0.02 && b.sb < 0.05;
   let feel;
@@ -1022,7 +1024,7 @@ function skier(x) {
     else if (S(pv) >= 0.5 && T < pT - 3) feel += ' Right-side-up storm: cooling as it snows. The good stuff.'; }
   if (night) {
     if (now >= 0.3) out.push((now >= 6 ? 'Fuck yes. ' : '') + vary('reload', x, {n: sn(now), q: T <= 20 ? 'blower' : T <= 27 ? 'creamy fresh' : 'dense snow'}));
-    else out.push(vary(back(4).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) && b.tv < 31 ? 'boiler' : 'quiet', x));
+    else out.push(vary(!buriedNow && back(4).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) && b.tv < 31 ? 'boiler' : 'quiet', x));
     return out.join(' ');
   }
   if (today && (!L.ch.length || (OR && !OR.length))) return feel + ' ' + vary('tooHosed', x);

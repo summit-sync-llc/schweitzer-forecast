@@ -8,7 +8,7 @@ CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.whi
 PROBE = """
 try{const o={};o.s=[0,1,2,3,4].map(i=>stokeScore(i).s);o.why=[0,1,2].map(i=>stokeScore(i).why2.join(' | '));
 o.sum=[0,1,2,3,4].map(i=>daySum(i));o.tips=[0,1,2,3,4].map(i=>D.report[i].tips.map(t=>planFix(i,D.report[i],t)).filter(Boolean).join(' '));
-o.lede=document.getElementById('lede').innerText;o.err=null;document.body.setAttribute('data-t',JSON.stringify(o));}
+o.lede=document.getElementById('lede').innerText;o.grid=[0,1,2].map(g=>TL.filter(q=>q.gday===g).map(skier).join(' '));o.err=null;document.body.setAttribute('data-t',JSON.stringify(o));}
 catch(e){document.body.setAttribute('data-t',JSON.stringify({err:String(e.stack)}))}
 """
 def probe(d, when):
@@ -39,6 +39,7 @@ check("12/15 1pm: today >= 7", o["s"][0] >= 7, str(o["s"]) + " " + o["why"][0])
 check("12/15 1pm: reads 9 inches", "9″" in o["why"][0], o["why"][0])
 check("12/15 1pm: no boilerplate on a 9-inch day", "boilerplate" not in o["why"][0], o["why"][0])
 check("12/15 1pm: Wednesday not firm from the melt", "firm" not in o["why"][1], o["why"][1])
+check("12/15 1pm: no boilerplate/crust in today's or Wednesday's forecast notes", not re.search(r"boilerplate|crust|ice rink|refreez|refroz", o["grid"][0] + o["grid"][1], re.I), (o["grid"][0] + " || " + o["grid"][1])[:600])
 check("12/15 1pm: afternoon recap sends you to Pucci's", "Pucci's" in o["sum"][0], o["sum"][0])
 # Same day, but only the 1 PM text in the feed and the 8 AM text in the kept history: must still hold the 9 inches.
 d = fx("2026-12-15-1pm.json"); full = d["resort"]["report"]; d["resort"]["report"] = full.split(" 8 am update:")[0]; d["resort"]["report_history"] = [full]
