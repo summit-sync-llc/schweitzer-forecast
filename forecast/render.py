@@ -373,6 +373,16 @@ const SAY = {
   epic: ["Holy shit. Blower day. Sell the car.", "Snorkel day. Clear your calendar for a week.", "Bottomless. You will cry happy tears.", "Quit your job. This is the one.", "Legendary. Tell your grandkids about it.",
     "This is why you live in North Idaho. Go.", "Divorce-level powder. Worth it."]
 };
+// 12/16 Ryan: more sass.
+SAY.couch.push("Lifts are closed. Go yell at a cloud. It's the only thing up there working.", "Nothing's spinning. Take your skis on a walk around the block like a sad dog.");
+SAY.ribbon.push("One run open. It's less skiing, more waiting in line with extra steps.", "The ribbon is open. So is the bar. Choose wisely.");
+SAY.bed.push("Even the snowcat driver called in sick.", "Skiing today is like dating your ex. You know how it ends.", "Conditions are so bad your skis filed a restraining order.", "It's worse than a soggy sandwich. Stay home, get weird, tell no one.");
+SAY.wet.push("Rain on snow. Like pissing in the pool, but the whole mountain did it.", "Wetter than a Sandpoint bachelorette party. Stay inside.");
+SAY.meh.push("It's fine. Like a lukewarm Rainier. You'll drink it, you won't love it.", "Mediocre, but so is your carving. Fair fight.", "Groomers and good vibes. Lower the bar and you'll clear it.", "Nobody's posting this one. Ski it anyway.");
+SAY.laps.push("A solid 'eh, why not.' Your desk chair won't notice you left.", "Fun enough to ditch your Zoom. Mute yourself and go.", "Good enough. Like gas station sushi on a road trip.");
+SAY.good.push("Grab your shit and go. The Jerrys are already in the lot.", "It's good. Tell your boss the Wi-Fi died.", "Sharpen your edges and your excuses.", "Real snow, real turns, real reason to lie to your boss.");
+SAY.sick.push("Somebody's grandma is about to die. Again. Tragic.", "Your PTO balance just got a hard-on.", "Text your boss from the lift line. Bold move. Respect.");
+SAY.epic.push("Clear your schedule, your marriage, and your conscience.", "Face shots so deep you'll need a snorkel and a cigarette after.", "You'll be telling this story at Pucci's until you die.");
 function sayIt(k, i) {
   const P = SAY[k], d0 = new Date(D.report[0].day + 'T12:00:00'), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 864e5);
   return P[(doy * 3 + i) % P.length];
@@ -645,6 +655,7 @@ function stoke() {
     for (let k = 0; k < n; k++) { const i = el('i'), sz = 2 + Math.random() * 4; i.style.left = (Math.random() * 100) + '%'; i.style.width = i.style.height = sz + 'px';
       i.style.animationDuration = (mode === 'rain' ? 0.7 + Math.random() * 0.5 : 6 + Math.random() * 6) + 's'; i.style.animationDelay = (-Math.random() * 10) + 's'; fx.append(i); } }
 }
+function rot(P) { const d = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5); return P[d % P.length]; }
 function sick() {
   const A = D.alert, box = $('sick'); box.replaceChildren(); if (!A) { box.hidden = true; return; }
   box.hidden = false;
@@ -658,9 +669,9 @@ function sick() {
   const laterTxt = later ? ` ${D.report[later.i].label.split(" ")[0]} looks better (${later.s}/10).` : '';
   const todayTxt = !CLOSED && k0 >= 6 ? ' Today\'s the day, not tomorrow.' : '';
   const w = bumped ? `Models say only ${A.median}″ up top by ${A.dow} morning, but NWS calls for ${N.txt}. Somebody's wrong. Keep a fake cough warmed up just in case` + (wkend ? ', and set an alarm.' : '.') + laterTxt :
-    (A.level === 'yes' ? `${A.n6} of ${A.n} models put 6″+ on the summit by ${A.dow} morning (median ${A.median}″). ` + (wkend ? 'Set the alarm early and beat the parking lot.' : 'Fake the plague and send it. Your coworkers will survive.') :
-    A.level === 'maybe' ? `Median ${A.median}″ up top by ${A.dow} morning, and only ${A.n6} of ${A.n} models say 6″+. ` + (wkend ? 'Go if you were going anyway.' : 'Keep a fake cough in your back pocket.') :
-    todayTxt.trim() + (todayTxt ? ' ' : '') + `Only ${A.median}″ of new up top by ${A.dow} morning.` + (wkend ? (later ? ' Sleep in.' : ' Groomer day if you go.') : ' Go to work, nerd. Answer some emails. Feel nothing.') + laterTxt) + (bumped ? '' : nTxt);
+    (A.level === 'yes' ? `${A.n6} of ${A.n} models put 6″+ on the summit by ${A.dow} morning (median ${A.median}″). ` + (wkend ? 'Set the alarm early and beat the parking lot.' : rot(['Fake the plague and send it. Your coworkers will survive.', 'Practice your sick voice tonight. Raspy, but not too raspy.', 'Spreadsheets will still suck on Friday. Pow won\'t wait.', 'Tell HR it\'s a mental health day. Technically true.'])) :
+    A.level === 'maybe' ? `Median ${A.median}″ up top by ${A.dow} morning, and only ${A.n6} of ${A.n} models say 6″+. ` + (wkend ? 'Go if you were going anyway.' : rot(['Keep a fake cough in your back pocket.', 'Leave the Monday-morning sniffle on standby.', 'Coin flip. Pack the car anyway, you degenerate.'])) :
+    todayTxt.trim() + (todayTxt ? ' ' : '') + `Only ${A.median}″ of new up top by ${A.dow} morning.` + (wkend ? (later ? ' Sleep in.' : ' Groomer day if you go.') : ' ' + rot(['Go to work, nerd. Answer some emails. Feel nothing.', 'Save the sick day. You\'ll want it when it actually dumps.', 'Go to work and pretend to care. The mountain will still be here.', 'Clock in, zone out, daydream about face shots that aren\'t coming.'])) + laterTxt) + (bumped ? '' : nTxt);
   const TR = D.resort ? terrain() : null;
   let cav = '';
   if (lvl !== 'no' && TR) {
@@ -708,6 +719,12 @@ const FOMO = {
   miss: ["If you didn't ski today, you missed a pant-shitting good time.", "Didn't ski today? Delete your Epic Pass app and think about your choices.", "If you sat at a desk today, that's on you. Live with it.", "Anyone who skipped today owes the mountain an apology."],
   bar: ["Cap it off with beers at Pucci's with the crew.", "Now go lie about your best line over a pitcher at Pucci's.", "Close it out at Pucci's. First round's on whoever got the deepest face shot.", "Pucci's, beers, and a crew that won't shut up about the Bowl. Perfect."]
 };
+SUMQ.low.push("Skiable, the way a rental car is a sports car.", "Like a first date at Applebee's. Technically a date.");
+SUMQ.mid.push("Solid C-plus. Your mom would still be proud.", "Fun enough to brag about. Don't oversell it.");
+SUMQ.good.push("Get up there before the Spokane crowd finds out.", "Call in 'stuck behind a semi on 95.' Nobody checks.");
+SUMQ.high.push("This is the stuff dreams, divorces and Pucci's tabs are made of.", "Your boss has already called in sick. Beat them to the lot.");
+FOMO.miss.push("Skipped today? Your skis are filing for divorce.", "If you worked today, hope the paycheck tastes like face shots.");
+FOMO.bar.push("Pucci's is calling. Answer it and lie about the cliff you didn't hit.", "Beers at Pucci's with the crew. Loser buys, and you know who you are.");
 function fomo(i) { const d0 = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5); return FOMO.miss[d0 % FOMO.miss.length] + ' ' + FOMO.bar[(d0 + 1) % FOMO.bar.length]; }
 function daySum(i) {
   const r = D.report[i], k = stokeScore(i), DS = daySnow(i), rp = D.resort ? terrain().rep : null, dn = r.label.split(' ')[0];
@@ -826,7 +843,7 @@ function zoneReport(r, rank) {
   const tt = el('div'); tt.append(el('b', null, Z.name), el('small', null, 'Faces ' + Z.faces)); hd.append(bd, tt); box.append(hd);
   const why = zr.why.join(' ').toLowerCase(), lines = [];
   const loaded = /loading/.test(why), scoured = /scour/.test(why), crust = /rain crust/.test(why) && !(D.resort && D.report.indexOf(r) <= 1 && (daySnow(0).ob || 0) >= 3);
-  if (shut) lines.push("Not open. We'll get excited when the resort says it's spinning.");
+  if (shut) lines.push(rot(["Not open. We'll get excited when the resort says it's spinning.", "Not open. Stop staring at it like an ex's Instagram.", "Not open yet. Patience, grasshopper. Go ski something with a chair.", "Not spinning. Ropes are ropes, Jerry."]));
   else if (today && openRuns().length <= 4 && D.resort.trails.some(t => t.status === 'open' && (t.zone === id || (id === 'bowl' && ZCHAIRS.bowl.includes(t.chair))))) { box.append(el('p','zrt', ribbon(openRuns()))); }
   else if (r.tie) lines.push("Nothing special anywhere, so this is as good as the rest.");
   if (!shut && !(today && openRuns().length <= 4)) {
