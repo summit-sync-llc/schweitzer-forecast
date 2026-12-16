@@ -501,12 +501,16 @@ function daySnow(i) {
   // Future days: average the model median with the NWS point forecast when NWS covers the whole window.
   let nws = null, tonight = null;
   if (i >= 1) { nws = nwsSnow(i); if (nws && nws.full) snow = (snow + nws.mid) / 2; }
-  // Evening: what's already on the stakes since the lifts closed is tomorrow's overnight, so tomorrow never scores below it.
+  // Evening: what's on the stakes since the lifts closed (info line only).
   if (EVE && i === 1 && D.resort && D.resort.snow) {
     const num = v => (v == null || v === '' || v === '--' || isNaN(+v)) ? null : +v, d0 = daySnow(0);
     const vS = num((D.resort.snow.village || {}).SinceLiftsClosedIn), sS = num((D.resort.snow.summit || {}).SinceLiftsClosedIn);
-    tonight = (+(String(D.generated || '').slice(11, 13)) || 0) >= 16 ? (d0.summitOK && sS != null ? Math.max(sS, vS || 0) : vS) : null;
-    if (tonight != null && tonight > 0) snow = Math.max(snow, tonight + ['AM','Mid','PM'].reduce((a, k) => a + (r.blocks[k] ? r.blocks[k].ss : 0), 0));
+    // Only count it when the resort's snow report was itself updated after the lifts closed today. A report stamped
+    // before 4 PM still carries last night's "since lifts closed" number (12/15: a 3:10 PM report showed 4″ and turned Wed into a phantom 8/10).
+    const ru = String((D.resort || {}).updated || ''), ptDay = new Date(Date.now() - 8 * 3600e3).toISOString().slice(0, 10);
+    const fresh = ru.slice(0, 10) === ((D.report && D.report[0] && D.report[0].day) || ptDay) && (+ru.slice(11, 13) || 0) >= 16;
+    tonight = fresh ? (d0.summitOK && sS != null ? Math.max(sS, vS || 0) : vS) : null;
+    // Ryan 12/15: "A snow stake is not a forecast." Future days score on models + NWS only; the stake is shown as info, never scored.
   }
   // A real melt: the village well above freezing, or rain that isn't just mixing at 32.
   const vObs = i === 0 && D.resort && D.resort.obs && D.resort.obs.village ? +D.resort.obs.village.TemperatureF : null;
@@ -967,6 +971,10 @@ const FEEL = {
     () => 'Wind-buffed chalk up top. Fast, smooth, carvable, and someone\'s goggles are blowing off the chair.',
     () => 'Wind did the grooming up high: chalky, fast and edgy. Lee pockets might hold a soft surprise.',
     () => 'Sastrugi on the ridges, chalk in the lees. Pick your line, don\'t just point it.'],
+  leftover: [n => "Yesterday's " + n + " is still out there. Groomers are soft, the trees and the edges still have stashes if you know where to dig.",
+    n => "Day-after leftovers from " + n + ". The obvious lines got chopped, so go hunting in the trees and off the cat tracks.",
+    n => n + " yesterday means soft chop today. Pow hogs ate the front, the stashes are hiding where the tourists are scared to go.",
+    n => "Second-day pow off " + n + ". Chalky chop on the groomers' edges, untracked pockets for anyone who skis to them."],
   firm: [() => 'Packed and firm.',
     () => 'Firm and scraped. Groomers ski fine, everything else is a moguled mess of yesterday\'s regrets.',
     () => 'Hardpack. Good day for laps, technique, and a long lunch.',
@@ -1017,6 +1025,8 @@ function skier(x) {
     feel = b.cc >= 70 ? vary('mank', x, hosed) : vary('corn', x);
   } else if (crust) {
     feel = vary(b.tv < 28 ? 'ice' : 'crustsoft', x);
+  } else if (buriedNow && x.gday === 1) {
+    feel = vary('leftover', x, sn(daySnow(0).ob || 0));
   } else if (windy && T <= 26 && !hosed) {
     feel = vary('wind', x);
   } else feel = vary(T <= 26 ? 'groom' : 'firm', x);

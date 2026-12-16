@@ -58,5 +58,14 @@ check("wind: no hold talk at today's gusts", not any("wind hold" in x or "on hol
 d = fx("2026-12-15-1pm.json"); d["resort"]["report"] = "1 pm update: Lakeview Triple is on wind hold this afternoon. " + d["resort"]["report"]
 o = probe(d, "2026-12-15T21:50:00Z")
 check("wind: resort-reported hold is counted", "resort reports wind holds" in o["why"][0], o["why"][0])
+# 12/15 7:54 PM: resort snow report stamped 3:10 PM still said "4 since lifts closed" (last night's number). Wed jumped 6 -> 8 on that phantom.
+o = probe(fx("2026-12-15-8pm.json"), "2026-12-16T03:55:00Z")
+check("12/15 8pm: no phantom stake inches from a pre-close report", "since the lifts closed" not in " ".join(o["sum"]) and "4.0″ new" not in o["why"][1], o["why"][1])
+check("12/15 8pm: Wednesday not inflated to 8", o["s"][1] <= 7, str(o["s"]) + " " + o["why"][1])
+check("12/15 8pm: no sastrugi/wind-buff notes the morning after 9 inches", not re.search(r"Sastrugi|Wind buff|wind-buffed", o["grid"][1], re.I), o["grid"][1][:500])
+d = fx("2026-12-15-8pm.json"); d["resort"]["updated"] = "2026-12-15T19:30:00-0800"; d["resort"]["snow"]["summit"]["SinceLiftsClosedIn"] = "4"
+o = probe(d, "2026-12-16T03:55:00Z")
+base = probe(fx("2026-12-15-8pm.json"), "2026-12-16T03:55:00Z")["s"][1]
+check("rule: a stake reading never moves a future day's score (a stake is not a forecast)", o["s"][1] == base, str(o["s"][1]) + " vs " + str(base))
 print(("ALL PASS" if not fails else str(fails) + " FAILED"))
 sys.exit(1 if fails else 0)
