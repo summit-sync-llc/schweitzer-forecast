@@ -728,7 +728,7 @@ function daySum(i) {
   }
   const flag = w => k.why2.find(x => x.startsWith(w));
   if (flag('bluebird')) out.push(recap ? 'Bluebird, at least.' : 'Bluebird, so bring the good sunglasses.');
-  else if (flag('flat light')) out.push(recap ? 'Flat light all day. Skiing by Braille.' : 'Flat light, so ski the trees or ski by Braille.');
+  else if (flag('flat light')) out.push(recap ? 'Schweitzer Sunshine all day. Skiing by Braille.' : 'Schweitzer Sunshine on tap (fog and flat light), so ski the trees or ski by Braille.');
   const g = flag('gusts'); if (g && !recap) out.push(g.replace('gusts', 'Gusts') + ' up top, so upper chairs could go on wind hold.');
   if (!recap && (flag('boilerplate') || flag('resort calls it firm'))) out.push('It\'s firm. Sharpen your edges or sharpen your excuses.');
   if (flag('rain')) out.push('And it\'s raining. On a ski hill. Cool cool cool.');
@@ -986,7 +986,11 @@ const FEEL = {
   flat: [() => "Flat light. Trees help, if they're open.",
     () => 'Flat light. Skiing inside a ping-pong ball. Trees give you contrast, if they\'re open.',
     () => 'Flat light, so you\'ll find every bump with your knees. Hug the tree line if it\'s open.',
-    () => 'Vertigo special: white sky, white snow. Stick near trees or something with edges you can see.'],
+    () => 'Vertigo special: white sky, white snow. Stick near trees or something with edges you can see.',
+    () => 'Schweitzer Sunshine. You can\'t see your own tips, so ski the trees and let the trunks tell you which way is down.',
+    () => 'Full Schweitzer Sunshine: fog so thick you\'ll find the moguls with your teeth. Tree line or bust.',
+    () => 'Classic Schweitzer Sunshine. Ski by Braille and follow the fall line by vibes.',
+    () => 'Socked in with Schweitzer Sunshine. Stay near the trees and pray someone groomed it.'],
   blower: ["Holy shit. Blower pow, {d}{p} ({n}).", "{n} of cold smoke{p}. {d}. Cancel your therapist, this is cheaper.", "Blower. {d}{p}, {n}. Breathe through your teeth.", "This is why you moved to North Idaho. {n} of blower{p}, {d}.", "{d} cold smoke{p} ({n}). The Spokane crowd is still scraping their windshields. Go.", "Champagne pow. {n}{p}, {d}. Tell no one. Not your boss, not your buddy, nobody.", "Dumb deep and dumb light. {n}{p}, {d}.", "{n} of fluff{p}, {d}. You'll be coughing snow out of your lungs at lunch."],
   creamy: ["Hell yes. Creamy pow, {d}{p} ({n}).", "{n} of buttery goodness{p}. {d}. You'll think about these turns at work for a week.", "Creamy, {d}{p} ({n}). Surfy, forgiving, stupid fun.", "Cream cheese pow. {n}{p}, {d}. Point 'em and grin.", "{d} and creamy{p} ({n}). Even your buddy who \"mostly snowboards now\" will look good.", "Prime Inland Northwest goods. {n} of creamy{p}, {d}.", "{n} of the good stuff{p}. {d}. Smooth as a lake morning."],
   heavy: ["Heavy pow, {d}{p} ({n}). Mashed potatoes by afternoon.", "{n} of dense fresh{p}. {d}. Your quads will file a complaint by noon.", "Thick, {d}{p} ({n}). Ski it early before it turns to oatmeal.", "{n}{p}, {d}, and heavy as a wet golden retriever. Still pow, though.", "Heavy but honest. {n}{p}, {d}. Bring legs and Advil.", "Dense fresh, {d}{p} ({n}). Lean back and you're done."],
@@ -1061,7 +1065,7 @@ function skier(x) {
   else if (b.g >= 28 && tr && tr.mag >= 60 && !hosed) out.push('Ridge wind is scouring the ' + cmp(tr.frm) + ' faces and loading pockets on the ' + cmp(tr.to) + '-facing lees.');
   if (b.vt != null && b.vt < b.tv - 1) out.push(b.vlc >= 60 && b.cc < 60 ? "Inversion: town's socked in fog while you're in the sun. Gloat accordingly." : "Inversion: it's warmer up here than in town.");
   if (b.cc < 50 && b.tv >= 30 && tot < 1 && !rainV) out.push('Sun clock: E faces soften around 10, S by 12:30, W after 2. Chase it clockwise.');
-  if (b.cc >= 85) out.push(today ? (OR.some(t => t.glades) ? "Flat light, so you can't see a thing. Hide in the trees." : "Flat light, so you can't see a thing. No trees open to hide in, so squint and pray you don't eat shit.") : vary('flat', x));
+  if (b.cc >= 85) out.push(today ? (OR.some(t => t.glades) ? "Schweitzer Sunshine, so you can't see a thing. Hide in the trees." : "Schweitzer Sunshine, so you can't see a thing. No trees open to hide in, so squint and pray you don't eat shit.") : vary('flat', x));
   if (x.k === 'PM' && tot < 3 && (rainV || crust || few || b.tv > 34) && !out.some(t => /Pucci|Taps|Yurt|Sky House|Powder Hound/.test(t))) out.push('Après early: ' + barTip(x.gday, 3));
   return out.join(' ');
 }
