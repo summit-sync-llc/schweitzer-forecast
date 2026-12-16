@@ -67,5 +67,11 @@ d = fx("2026-12-15-8pm.json"); d["resort"]["updated"] = "2026-12-15T19:30:00-080
 o = probe(d, "2026-12-16T03:55:00Z")
 base = probe(fx("2026-12-15-8pm.json"), "2026-12-16T03:55:00Z")["s"][1]
 check("rule: a stake reading never moves a future day's score (a stake is not a forecast)", o["s"][1] == base, str(o["s"][1]) + " vs " + str(base))
+# 12/16 6:34 AM: "Yesterday was one for the brave. The storm added another 4 inches..., bringing the storm total to 7" was read as 7" new today. Stakes said 0 overnight.
+o = probe(fx("2026-12-16-6am.json"), "2026-12-16T14:40:00Z")
+check("12/16 am: yesterday's storm recap is not new snow today", "7″ new" not in o["why"][0] and "4″ new" not in o["why"][0], o["why"][0])
+check("12/16 am: day after 9 inches, bluebird, stashes still scores decent (5-8)", 5 <= o["s"][0] <= 8, str(o["s"]) + " " + o["why"][0])
+check("12/16 am: score credits the 10 inches still soft (>= 6)", o["s"][0] >= 6, str(o["s"]) + " " + o["why"][0])
+check("12/16 am: no 'Firm day' plan or corduroy-only notes the day after a dump", "Firm day" not in o["sum"][0] and "Corduroy day" not in o["grid"][0], o["sum"][0] + " || " + o["grid"][0][:300])
 print(("ALL PASS" if not fails else str(fails) + " FAILED"))
 sys.exit(1 if fails else 0)

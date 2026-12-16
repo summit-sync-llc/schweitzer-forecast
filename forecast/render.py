@@ -414,7 +414,11 @@ function reportInfo() {
       // stop at an update stamped with another date (yesterday's text left in the report)
       const dm = /(\d{1,2})\/(\d{1,2})/.exec(hdr + ' ' + body0.slice(0, 20)); if (dm && dm[1] + '/' + dm[2] !== md) break;
       const sents = body0.split(/Mountain Deals:|As a friendly reminder/i)[0].split(/(?<=[.!?])\s+/);
+      let yCtx = false;  // 12/16: "Yesterday was one for the brave. The storm added another 4 inches..." is a recap, not overnight
       for (const st of sents) {
+        if (/\byesterday\b/i.test(st)) yCtx = true;
+        if (yCtx && !/\b(overnight|last night|this morning|since the lifts closed|since close)\b/i.test(st)) continue;
+        if (/\b(storm total|total|season)\b/i.test(st) && !/\b(overnight|last night|this morning)\b/i.test(st)) continue;
         if (/\b(yesterday|reported|weekend|last week|this week|season|expect(ing|ed)?|forecast|tonight|tomorrow|could|might|calling for)\b/i.test(st)) continue;
         if (!/\b(stake|overnight|last night|new|fresh|picked up|since|storm|this morning|on the ground|fell|dropped|up top|so far|dumping)\b/i.test(st)) continue;
         let v = null; const ms = [...st.matchAll(/(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|eighteen|twenty)\s*(?:"|”|″|''|-?\s?inch(?:es)?)/gi)];
@@ -490,9 +494,9 @@ function daySnow(i) {
     else if (summitOK && !hosed) { ob = Math.max(sS, vS || 0); src = sS >= (vS || 0) ? 'summit stake' : 'village stake (summit stake reads ' + sS + '″)'; }
     else if (vS != null) { ob = vS; src = 'village stake'; }
     else ob = 0;
-    const v48 = num(VA.Last48HoursIn), p48 = summitOK && !hosed && s48 != null ? Math.max(s48, v48 || 0) : v48;
+    const v48 = num(VA.Last48HoursIn), sumMulti = !stuck && !hosed && s48 != null, p48 = sumMulti ? Math.max(s48, v48 || 0) : v48;  // 24/48 h totals are past snow, fine to use from a summit stake that isn't stuck
     if (EVE) { if (v48 != null) prior = {tot: Math.max(0, v48 - (vS || 0)), where: 'village', v24: null}; }
-    else if (p48 != null) prior = {tot: p48, where: summitOK && !hosed && s48 > (v48 || 0) ? 'summit' : 'village', v24: num(VA.Last24HoursIn)};
+    else if (p48 != null) prior = {tot: p48, where: sumMulti && s48 > (v48 || 0) ? 'summit' : 'village', v24: num(VA.Last24HoursIn)};
     snow = snow - modelOv + ob;
     // The measured number already includes day blocks that ended before the report was written: don't count them twice.
     const uh = +(String(D.resort.updated || '').slice(11, 13)) || 0, gone = [['AM', 10], ['Mid', 14], ['PM', 18]].filter(([k, h]) => uh >= h && r.blocks[k]).map(([k]) => k);
@@ -518,7 +522,7 @@ function daySnow(i) {
   return (_ds[i] = {snow, ob, rIn, src, prior, summitOK, hosed, melt, nws, tonight, model: BL.reduce((a, b) => a + (hosed ? b.sv : b.ss), 0)});
 }
 // The build's verdict only sees model snow. Today, if the resort measured enough new plus recent soft snow, it isn't "Firm".
-function vdict(i) { const r = D.report[i]; if (r.verdict !== 'Firm' || (i === 0 && !D.resort)) return r.verdict; return stokeScore(i).snow >= 1.5 ? 'Good' : r.verdict; }
+function vdict(i) { const r = D.report[i]; if (r.verdict !== 'Firm' || (i === 0 && !D.resort)) return r.verdict; const k = stokeScore(i); return k.snow >= 1.5 || k.why2.some(w => /still soft/.test(w)) ? 'Good' : r.verdict; }
 // Guard: if today's score falls 3+ points versus an earlier version of today's report, and nothing actually got worse
 // (rain, wind holds, closures), hold the earlier score and say so. Born from 12/15: a 1 PM update with no inches took 8/10 to 2/10.
 let _held = null;
@@ -541,7 +545,7 @@ function stokeScore0(i) {
   let carry = 0;
   // A thaw or rain early in the 48 h window doesn't matter once 3″+ of new snow has buried it.
   const buried = i === 0 && (ob >= 3 || (DS.prior && (DS.prior.v24 || 0) >= 3));
-  if (i === 0) carry = P48 && (buried || !(P48.tvmax > 33 || P48.rv > 0.05)) ? 0.4 * (DS.prior ? Math.max(0, DS.prior.tot - (ob || 0)) : (P48.ss || 0)) : 0;
+  if (i === 0) carry = (P48 || DS.prior) && (buried || !P48 || !(P48.tvmax > 33 || P48.rv > 0.05)) ? 0.4 * (DS.prior ? Math.max(0, DS.prior.tot - (ob || 0)) : (P48.ss || 0)) : 0;  // 12/16: past48 can be missing; the stakes' 48 h still counts
   else { const p1 = daySnow(i - 1); if (!p1.melt) { carry = 0.4 * p1.snow; if (i >= 2) { const p2 = daySnow(i - 2); if (!p2.melt) carry += 0.2 * p2.snow; } } }
   const eff = snow + carry;
   if (isToday && ob != null) why2.push(ob >= 1 ? ob + '″ new ' + (/stake/.test(DS.src) ? 'overnight' : 'today') + ' (' + DS.src + ')' : ob > 0 ? 'a dusting overnight (' + DS.src + ')' : 'no new snow overnight (' + DS.src + ')');
@@ -971,9 +975,9 @@ const FEEL = {
     () => 'Wind-buffed chalk up top. Fast, smooth, carvable, and someone\'s goggles are blowing off the chair.',
     () => 'Wind did the grooming up high: chalky, fast and edgy. Lee pockets might hold a soft surprise.',
     () => 'Sastrugi on the ridges, chalk in the lees. Pick your line, don\'t just point it.'],
-  leftover: [n => "Yesterday's " + n + " is still out there. Groomers are soft, the trees and the edges still have stashes if you know where to dig.",
+  leftover: [n => "The storm's " + n + " is still out there. Groomers are soft, the trees and the edges still have stashes if you know where to dig.",
     n => "Day-after leftovers from " + n + ". The obvious lines got chopped, so go hunting in the trees and off the cat tracks.",
-    n => n + " yesterday means soft chop today. Pow hogs ate the front, the stashes are hiding where the tourists are scared to go.",
+    n => n + " from the storm means soft chop today. Pow hogs ate the front, the stashes are hiding where the tourists are scared to go.",
     n => "Second-day pow off " + n + ". Chalky chop on the groomers' edges, untracked pockets for anyone who skis to them."],
   firm: [() => 'Packed and firm.',
     () => 'Firm and scraped. Groomers ski fine, everything else is a moguled mess of yesterday\'s regrets.',
@@ -1010,7 +1014,7 @@ function skier(x) {
   const lowOnly = hosed && !night, S = q => lowOnly ? (q.b.sv || 0) : (q.b.ss || 0), place = lowOnly ? " on what's open" : ' up top';
   const recent = back(3).reduce((a, q) => a + S(q), 0), now = S(x), tot = now + recent;
   // 3″+ measured today buries whatever thaw or rain the models had earlier: no crust/boilerplate talk through tomorrow.
-  const buriedNow = !!D.resort && x.gday >= 0 && x.gday <= 1 && (daySnow(0).ob || 0) >= 3;
+  const _d0 = D.resort ? daySnow(0) : null, buriedNow = !!_d0 && x.gday >= 0 && x.gday <= 1 && ((_d0.ob || 0) >= 3 || (!EVE && x.gday === 0 && _d0.prior && (_d0.prior.v24 || 0) >= 3));
   const P48 = D.past48, crust = !buriedNow && (back(8).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) || (i < 6 && !!P48 && (P48.tvmax > 33 || P48.rv > 0.05) && back(8).reduce((a, q) => a + (q.b.ss || 0), 0) < 3)) && b.tv < 32;
   const windy = back(3).concat([x]).some(q => q.b.g >= 25);
   const T = lowOnly ? b.tv : b.ts, rainV = b.rv >= 0.02 && b.sv < 0.05, rainB = b.rb >= 0.02 && b.sb < 0.05;
@@ -1025,8 +1029,8 @@ function skier(x) {
     feel = b.cc >= 70 ? vary('mank', x, hosed) : vary('corn', x);
   } else if (crust) {
     feel = vary(b.tv < 28 ? 'ice' : 'crustsoft', x);
-  } else if (buriedNow && x.gday === 1) {
-    feel = vary('leftover', x, sn(daySnow(0).ob || 0));
+  } else if (buriedNow && (x.gday === 1 || (_d0.ob || 0) < 3)) {
+    feel = vary('leftover', x, sn(x.gday === 0 && (_d0.ob || 0) < 3 && _d0.prior ? _d0.prior.tot : _d0.ob || 0));
   } else if (windy && T <= 26 && !hosed) {
     feel = vary('wind', x);
   } else feel = vary(T <= 26 ? 'groom' : 'firm', x);
