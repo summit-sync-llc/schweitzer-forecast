@@ -429,7 +429,7 @@ function reportInfo() {
         if (/\byesterday\b/i.test(st)) yCtx = true;
         if (yCtx && !/\b(overnight|last night|this morning|since the lifts closed|since close)\b/i.test(st)) continue;
         if (/\b(storm total|total|season)\b/i.test(st) && !/\b(overnight|last night|this morning)\b/i.test(st)) continue;
-        if (/\b(yesterday|reported|weekend|last week|this week|season|expect(ing|ed)?|forecast|tonight|tomorrow|could|might|calling for)\b/i.test(st)) continue;
+        if (/\b(yesterday|weekend|last week|this week|season|expect(ing|ed)?|forecast\w*|predicted|next \d+ days|over the next|storm (warning|watch)|tonight|tomorrow|could|might|calling for)\b/i.test(st)) continue;
         if (!/\b(stake|overnight|last night|new|fresh|picked up|since|storm|this morning|on the ground|fell|dropped|up top|so far|dumping)\b/i.test(st)) continue;
         let v = null; const ms = [...st.matchAll(/(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|eighteen|twenty)\s*(?:"|”|″|''|-?\s?inch(?:es)?)/gi)];
         if (ms.length) v = Math.max(...ms.map(m => isNaN(+m[1]) ? W[m[1].toLowerCase()] : +m[1]));

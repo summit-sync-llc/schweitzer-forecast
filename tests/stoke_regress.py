@@ -73,5 +73,8 @@ check("12/16 am: yesterday's storm recap is not new snow today", "7″ new" not 
 check("12/16 am: day after 9 inches, bluebird, stashes still scores decent (5-8)", 5 <= o["s"][0] <= 8, str(o["s"]) + " " + o["why"][0])
 check("12/16 am: score credits the 10 inches still soft (>= 6)", o["s"][0] >= 6, str(o["s"]) + " " + o["why"][0])
 check("12/16 am: no 'Firm day' plan or corduroy-only notes the day after a dump", "Firm day" not in o["sum"][0] and "Corduroy day" not in o["grid"][0], o["sum"][0] + " || " + o["grid"][0][:300])
+# 12/18 6 AM: "Winter Storm Warning with up to 17" forecasted over the next 3 days" was read as 17" new. Resort measured 6" village / 7" summit.
+o = probe(fx("2026-12-18-6am.json"), "2026-12-18T14:40:00Z")
+check("12/18 am: a storm-warning forecast total is not new snow", "17″" not in o["why"][0] and "7″ new" in o["why"][0], o["why"][0])
 print(("ALL PASS" if not fails else str(fails) + " FAILED"))
 sys.exit(1 if fails else 0)
