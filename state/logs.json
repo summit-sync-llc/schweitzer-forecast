@@ -91,6 +91,7 @@
    "Down the Hatch",
    "Gypsy",
    "Happy Trails",
+   "Lakeside Runout",
    "Loophole Loop",
    "Midway",
    "Pend Oreille (lower)",
@@ -98,7 +99,13 @@
    "Pend Oreille (upper)",
    "Ridge Run (lower)",
    "Ridge Run (upper)",
-   "South Ridge"
+   "South Ridge",
+   "Stomping Grounds Terrain Park",
+   "Teakettle Trail",
+   "The Great Divide",
+   "Toomey's Runout",
+   "Vagabond",
+   "Will's Runout"
   ]
  },
  "lifts": {
