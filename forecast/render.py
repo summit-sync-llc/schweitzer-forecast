@@ -637,7 +637,10 @@ function dayStory(i) {
     if (tm.length) out.push(['Schweitzer says:', '“' + tm.slice(0, 2).join(' ') + '”']);
   }
   const gust = Math.max(...[r.ov, ...['AM','Mid','PM'].map(k => r.blocks[k])].filter(Boolean).map(b => b.g || 0));
-  if (gust >= 30) out.push(['Wind:', 'gusts to ' + f0(gust) + ' mph up top' + (gust >= WH ? ', upper chairs could go on hold' : '')]);
+  // Today: never show less than what the summit sensor reads right now (12/18: page said 35 while the sensor read 40).
+  const sg = i === 0 && !CLOSED && D.resort && D.resort.obs && D.resort.obs.summit ? Math.max(+D.resort.obs.summit.WindGustsMph || 0, +D.resort.obs.summit.WindStrengthMph || 0) : 0;
+  const gmax = Math.max(gust, sg);
+  if (gmax >= 30) out.push(['Wind:', 'gusts to ' + f0(gmax) + ' mph up top' + (sg >= gust && sg > 0 ? ' (summit sensor now)' : '') + (gmax >= WH ? ', upper chairs could go on hold' : '')]);
   return out;
 }
 function stoke() {
@@ -660,18 +663,21 @@ function sick() {
   const A = D.alert, box = $('sick'); box.replaceChildren(); if (!A) { box.hidden = true; return; }
   box.hidden = false;
   // The alert is model-only. Weigh in the NWS point forecast: a real NWS call for 6″+ (night + day) lifts a NOPE to a MAYBE.
-  const N = nwsSnow(1), lvl = A.level === 'no' && N && N.full && N.mid >= 5 ? 'maybe' : A.level, bumped = lvl !== A.level;
-  const nTxt = N && N.hi > 0 ? ' NWS calls for ' + N.txt + '.' : '';
-  const ans = {yes: 'YES', maybe: 'MAYBE', no: 'NOPE'}[lvl];
-  // The verdict is about TOMORROW. Weekends get "worth getting up for" wording, weekdays get "call in sick".
-  const wkend = /^(Sat|Sun)/.test(A.dow), k0 = stokeScore(0).s;
-  const later = D.report.map((_, i) => ({i, s: stokeScore(i).s})).slice(2).filter(x => x.s >= 5 && x.s > stokeScore(1).s).sort((a, b) => b.s - a.s)[0];
+  // 12/18 Ryan: the verdict must agree with the page. It uses the same snow number as tomorrow's tile (models + NWS) and the
+  // same Stoke score, never the raw model median alone.
+  const N = nwsSnow(1), t = daySnow(1).snow, s1 = stokeScore(1).s, k0 = stokeScore(0).s;
+  const wkend = /^(Sat|Sun)/.test(A.dow);
+  const lvl = wkend ? (s1 >= 6 ? 'yes' : s1 >= 4 ? 'maybe' : 'no')
+    : (A.level === 'yes' || t >= 6 || s1 >= 8 ? 'yes' : A.level === 'maybe' || t >= 3 || s1 >= 6 ? 'maybe' : 'no');
+  const ans = {yes: wkend ? 'HELL YES' : 'YES', maybe: 'MAYBE', no: 'NOPE'}[lvl];
+  const later = D.report.map((_, i) => ({i, s: stokeScore(i).s})).slice(2).filter(x => x.s >= 5 && x.s > s1).sort((a, b) => b.s - a.s)[0];
   const laterTxt = later ? ` ${D.report[later.i].label.split(" ")[0]} looks better (${later.s}/10).` : '';
-  const todayTxt = !CLOSED && k0 >= 6 ? ' Today\'s the day, not tomorrow.' : '';
-  const w = bumped ? `Models say only ${A.median}″ up top by ${A.dow} morning, but NWS calls for ${N.txt}. Somebody's wrong. Keep a fake cough warmed up just in case` + (wkend ? ', and set an alarm.' : '.') + laterTxt :
-    (A.level === 'yes' ? `${A.n6} of ${A.n} models put 6″+ on the summit by ${A.dow} morning (median ${A.median}″). ` + (wkend ? 'Set the alarm early and beat the parking lot.' : rot(['Fake the plague and send it. Your coworkers will survive.', 'Practice your sick voice tonight. Raspy, but not too raspy.', 'Spreadsheets will still suck on Friday. Pow won\'t wait.', 'Tell HR it\'s a mental health day. Technically true.'])) :
-    A.level === 'maybe' ? `Median ${A.median}″ up top by ${A.dow} morning, and only ${A.n6} of ${A.n} models say 6″+. ` + (wkend ? 'Go if you were going anyway.' : rot(['Keep a fake cough in your back pocket.', 'Leave the Monday-morning sniffle on standby.', 'Coin flip. Pack the car anyway, you degenerate.'])) :
-    todayTxt.trim() + (todayTxt ? ' ' : '') + `Only ${A.median}″ of new up top by ${A.dow} morning.` + (wkend ? (later ? ' Sleep in.' : ' Groomer day if you go.') : ' ' + rot(['Go to work, nerd. Answer some emails. Feel nothing.', 'Save the sick day. You\'ll want it when it actually dumps.', 'Go to work and pretend to care. The mountain will still be here.', 'Clock in, zone out, daydream about face shots that aren\'t coming.'])) + laterTxt) + (bumped ? '' : nTxt);
+  const todayTxt = !CLOSED && k0 > s1 && k0 >= 6 ? 'Today\'s the better day. ' : '';
+  const src = N && N.full && N.hi > 0 ? ' (NWS ' + N.txt + ', models ' + sn(daySnow(1).model) + ')' : '';
+  const head = `${D.report[1].label.split(" ")[0]}: ${s1}/10, ${sn(t)} new up top${src}. `;
+  const w = todayTxt + head + (lvl === 'yes' ? (wkend ? 'Set the alarm early and beat the parking lot.' : (A.level === 'yes' ? `${A.n6} of ${A.n} models say 6″+. ` : '') + rot(['Fake the plague and send it. Your coworkers will survive.', 'Practice your sick voice tonight. Raspy, but not too raspy.', 'Spreadsheets will still suck on Friday. Pow won\'t wait.', 'Tell HR it\'s a mental health day. Technically true.']))
+    : lvl === 'maybe' ? (wkend ? 'Go if you were going anyway.' : rot(['Keep a fake cough in your back pocket.', 'Leave the Monday-morning sniffle on standby.', 'Coin flip. Pack the car anyway, you degenerate.'])) + laterTxt
+    : (wkend ? (later ? 'Sleep in.' : 'Groomer day if you go.') : rot(['Go to work, nerd. Answer some emails. Feel nothing.', 'Save the sick day. You\'ll want it when it actually dumps.', 'Go to work and pretend to care. The mountain will still be here.', 'Clock in, zone out, daydream about face shots that aren\'t coming.'])) + laterTxt);
   const TR = D.resort ? terrain() : null;
   let cav = '';
   if (lvl !== 'no' && TR) {
@@ -736,7 +742,8 @@ function daySum(i) {
     if (lw) out.push('The resort says: “' + lw + '”');
   } else {
     const N = DS.nws, carry = k.why2.find(w => /still soft/.test(w));
-    if (DS.snow >= 0.3) out.push(sn(DS.snow) + ' of new snow' + (N && N.full && N.hi > 0 ? ' (NWS calls ' + N.txt + ', models ' + sn(DS.model) + ')' : '') + (DS.tonight > 0 ? ', and ' + DS.tonight + '″ is already on the stake' : '') + '.');
+    if (i === 0 && !CLOSED && DS.ob > 0 && DS.snow - DS.ob >= 0.3) out.push(DS.ob + '″ new so far' + (DS.src ? ' (' + DS.src + ')' : '') + ', plus about ' + sn(DS.snow - DS.ob) + ' more on the way today (' + sn(DS.snow) + ' total).');
+    else if (DS.snow >= 0.3) out.push(sn(DS.snow) + ' of new snow' + (N && N.full && N.hi > 0 ? ' (NWS calls ' + N.txt + ', models ' + sn(DS.model) + ')' : '') + (DS.tonight > 0 ? ', and ' + DS.tonight + '″ is already on the stake' : '') + '.');
     else { const pv = i > 0 ? daySnow(i - 1) : null, pn = i > 0 ? (i === 1 && !CLOSED ? 'today' : D.report[i - 1].label.split(' ')[0]) : null;
       const soft = !carry ? null : i === 0 && DS.prior && DS.prior.tot >= 1 ? 'the ' + DS.prior.tot + '″ from the last 48 h is' : pv && pv.snow >= 1 ? pn + '\'s ' + sn(pv.snow) + ' is' : 'the last couple days\' snow is';
       out.push(soft ? 'No new snow, but ' + soft + ' still soft.' : 'No new snow. Corduroy and whatever the cats left you.'); }
@@ -1295,7 +1302,40 @@ function snowMaps() {
     mk('total', 'Median'); models.forEach(m => mk(m.id, m.label)); }
   const cur = M.find(m => m.id === smSel) || M[0]; $('smimg').src = cur.file + '?v=' + encodeURIComponent(D.generated); $('smimg').alt = 'Snowfall map: ' + cur.label;
 }
+// 12/18 Ryan: "find where things would contradict and ensure that never happens again anywhere". One number per fact:
+// every place that states a day's score, snow, verdict or wind must match the single source (stokeScore/daySnow/sensors).
+// Returns a list of contradictions; the regression test fails on any, and the live page logs them to the console.
+function consistency() {
+  const bad = [], txt = id => ($(id) ? $(id).innerText || $(id).textContent || '' : ''), names = D.report.map(r => r.label.split(' ')[0]);
+  const near = (a, b) => Math.abs(a - b) < 0.06;
+  D.report.forEach((r, i) => {
+    const k = stokeScore(i), ds = daySnow(i), sum = daySum(i);
+    const m = /([\d.]+)″ of new snow/.exec(sum) || /\(([\d.]+)″ total\)/.exec(sum);
+    if (m && !near(+m[1], +sn(ds.snow).replace('″', ''))) bad.push(names[i] + ' summary says ' + m[1] + '″, tile says ' + sn(ds.snow));
+    const ms = /: (\d+)\/10/.exec(sum); if (ms && +ms[1] !== k.s) bad.push(names[i] + ' summary score ' + ms[1] + ' vs tile ' + k.s);
+    const tile = board.children[i]; if (tile && !new RegExp(': ' + k.s + ' out of 10, ').test(tile.getAttribute('aria-label'))) bad.push(names[i] + ' tile score mismatch');
+    if (i === 0 && ds.ob != null) { const w = /(\d+(?:\.\d+)?)″ new (today|overnight)/.exec(k.why2.join(' | ')); if (w && +w[1] !== ds.ob) bad.push('Why line says ' + w[1] + '″ new, measured ' + ds.ob + '″'); }
+  });
+  // Any "<Day> (N/10)" or "<Day>: N/10" anywhere in the headline, verdict and week line must match that day's score.
+  const all = [txt('lede'), txt('sick'), txt('skstory'), txt('skline')].join(' \n ');
+  names.forEach((n, i) => { for (const mm of all.matchAll(new RegExp('\\b' + n + '(?: \\(|: |, )(\\d+)/10', 'g'))) if (+mm[1] !== stokeScore(i).s) bad.push(n + ' shown as ' + mm[1] + '/10 but scores ' + stokeScore(i).s); });
+  if (+txt('skn') !== stokeScore(sel).s) bad.push('Stoke meter ' + txt('skn') + ' vs ' + stokeScore(sel).s);
+  // Verdict vs score: never NOPE on a 6+, never YES on a 3 or less.
+  const sk = $('sick'), ans = sk && !sk.hidden ? (sk.querySelector('.a') || {}).textContent : null, s1 = D.report[1] ? stokeScore(1).s : null;
+  if (ans === 'NOPE' && s1 >= 6) bad.push('Verdict NOPE but ' + names[1] + ' scores ' + s1);
+  if (/YES/.test(ans || '') && s1 <= 3) bad.push('Verdict YES but ' + names[1] + ' scores ' + s1);
+  if (ans) { const v = /([\d.]+)″ (?:of )?new up top/.exec(txt('sick')); if (v && !near(+v[1], +sn(daySnow(1).snow).replace('″', ''))) bad.push('Verdict says ' + v[1] + '″, ' + names[1] + ' tile says ' + sn(daySnow(1).snow)); }
+  // Wind today never below what the summit sensor reads now.
+  if (sel === 0 && !CLOSED && D.resort && D.resort.obs && D.resort.obs.summit) {
+    const sg = Math.max(+D.resort.obs.summit.WindGustsMph || 0, +D.resort.obs.summit.WindStrengthMph || 0), wm = /gusts to (\d+) mph/.exec(txt('skstory'));
+    if (wm && +wm[1] < sg) bad.push('Wind says ' + wm[1] + ' mph, summit sensor reads ' + sg);
+  }
+  // Right now panel shows the same measured number the score uses.
+  if (!CLOSED && D.resort && daySnow(0).rIn != null && !txt('now').includes(daySnow(0).rIn + '″')) bad.push('Right now panel is missing the measured ' + daySnow(0).rIn + '″');
+  return bad;
+}
 buildBoard(); lede(); render(); grid5(); jump(false); stoke(); sick(); scorecard(); snowMaps(); avy(); nws(); cams(); liftsSec(); nowStrip(); says();
+try { const _c = consistency(); if (_c.length) console.warn('Page contradictions:', _c); window.__contradictions = _c; } catch (e) { console.warn('consistency check failed', e); }
 setInterval(() => { const s = $('gscroll'), keep = s.scrollLeft; render(); grid5(); s.scrollLeft = keep; }, 5 * 60e3);
 }
 </script></body></html>'''
