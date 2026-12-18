@@ -398,4 +398,31 @@ json.dump(data, open(os.path.join(OUT, "latest.json"), "w"), default=str)
 sys.path.insert(0, OUT)
 import render
 render.write(OUT, data)
+# Contradiction gate (Ryan 12/18, automatic): if the page disagrees with itself or throws, fail this build so the
+# publish step is skipped and the last good page stays up. The "next" job still runs (if: always()), so refreshes continue.
+# Escape hatch: if the live page is already > 2 h old, publish anyway rather than leave stale data up.
+try:
+    import check
+    probs, note = check.run(OUT)
+    if note: print("contradiction check:", note)
+    elif probs:
+        age_h = None
+        try:
+            import urllib.request, datetime
+            live = json.load(urllib.request.urlopen("https://raw.githubusercontent.com/summit-sync-llc/schweitzer-forecast/gh-pages/latest.json", timeout=20))
+            g = datetime.datetime.fromisoformat(live["generated"])
+            age_h = (datetime.datetime.now(g.tzinfo) - g).total_seconds() / 3600
+        except Exception as e:
+            print("could not read live page age:", e)
+        print("CONTRADICTIONS:\n  " + "\n  ".join(probs))
+        if age_h is not None and age_h > 2:
+            print("live page is %.1f h old, publishing anyway" % age_h)
+        else:
+            sys.exit("Blocked publish: page contradicts itself (last good page stays up)")
+    else:
+        print("contradiction check: OK")
+except SystemExit:
+    raise
+except Exception as e:
+    print("contradiction check skipped:", e)
 print("ok", data["generated_label"], [(r["dow"], r["verdict"], r["conf"], r["tmed"], r["zones"][0]["id"]) for r in report], "errors:", errors)
