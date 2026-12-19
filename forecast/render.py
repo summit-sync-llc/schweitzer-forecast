@@ -9,7 +9,7 @@ def write(out, data):
     lines = [f"Schweitzer, {data['generated_label']}"]
     R0 = data.get("resort") or {}
     live = {l["name"] for l in R0.get("lifts", []) if l["status"] in ("open", "scheduled")}
-    ZC = {"bowl": ["Lakeview Triple", "Basin Express", "Great Escape Quad", "Sunnyside Double", "Creekside Express"], "lakeside": ["Colburn Triple"], "northridge": ["Idyle Our T-Bar", "Cedar Park Express"], "stella": ["Stella Express"]}
+    ZC = {"bowl": ["Lakeview Triple", "Basin Express", "Great Escape Quad", "Sunnyside Double", "Creekside Express"], "lakeside": ["Colburn Triple"], "northridge": ["Idyle Our T-Bar", "Cedar Park Express"], "cedar": ["Cedar Park Express"], "stella": ["Stella Express"]}
     def best(d):
         zs = [z for z in d["zones"] if not live or any(c in live for c in ZC.get(z["id"], []))] or d["zones"]
         return zn[zs[0]["id"]]
@@ -793,13 +793,13 @@ function lede() {
   $('lede').textContent = sel === b0 ? (EVE ? 'Lifts are closed. ' : '') + daySum(b0) + (ahead ? ' Looking ahead: ' + ahead : '') + pb : daySum(sel);
 }
 
-const ZPOLY = {"bowl": {"bowl": [[30, 745], [330, 385], [1290, 305], [1310, 420], [1440, 520], [1590, 640], [1200, 860], [940, 930], [760, 950], [330, 880]]}, "outback": {"lakeside": [[700, 285], [1000, 240], [1125, 275], [1090, 520], [1020, 620], [830, 700], [760, 600], [730, 430]], "northridge": [[1150, 285], [1640, 370], [1645, 780], [1510, 900], [1330, 830], [1250, 620], [1110, 520]], "stella": [[360, 680], [520, 640], [800, 770], [880, 1050], [930, 1300], [850, 1340], [400, 1330], [150, 1250], [200, 800]]}};
+const ZPOLY = {"bowl": {"bowl": [[30, 745], [330, 385], [1290, 305], [1310, 420], [1440, 520], [1590, 640], [1200, 860], [940, 930], [760, 950], [330, 880]]}, "outback": {"cedar": [[1091, 523], [1109, 523], [1251, 620], [1331, 829], [1200, 933], [1093, 1027], [993, 1067], [920, 920], [853, 747], [1020, 623]], "lakeside": [[700, 285], [1000, 240], [1125, 275], [1090, 520], [1020, 620], [830, 700], [760, 600], [730, 430]], "northridge": [[1150, 285], [1640, 370], [1645, 780], [1510, 900], [1330, 830], [1250, 620], [1110, 520]], "stella": [[360, 680], [520, 640], [800, 770], [880, 1050], [930, 1300], [850, 1340], [400, 1330], [150, 1250], [200, 800]]}};
 const LIFTLINES = {"bowl": {"Lakeview Triple": [[366, 376], [528, 574]], "Basin Express": [[582, 545], [932, 935]], "Great Escape Quad": [[935, 935], [1285, 322]], "Creekside Express": [[926, 1470], [935, 935]], "Sunnyside Double": [[1100, 1110], [1590, 650]], "Musical Carpet": [[952, 945], [962, 1085]]}, "outback": {"Colburn Triple": [[1128, 272], [822, 692]], "Cedar Park Express": [[1105, 325], [982, 1062]], "Stella Express": [[362, 678], [975, 1322]], "Idyle Our T-Bar": [[1462, 378], [1640, 366]], "Great Escape Quad": [[520, 418], [862, 212]], "Lakeview Triple": [[700, 225], [910, 90]], "Basin Express": [[395, 470], [745, 252]], "Sunnyside Double": [[400, 512], [510, 495]], "Creekside Express": [[0, 605], [395, 510]]}};
 const liftStatus = (n) => { const R = D.resort; if (!R) return null; const l = R.lifts.find(x => x.name.toLowerCase() === n.toLowerCase()); return l || null; };
 const sCls = (s) => s === 'open' ? 's-open' : s === 'scheduled' ? 's-sched' : /hold/.test(s || '') ? 's-hold' : 's-closed';
 const sCol = {"s-open":"#22c55e","s-sched":"#22c55e","s-hold":"#f59e0b","s-closed":"#8a96a0"};
 const sTxt = (l) => !l ? 'status unknown' : l.status === 'scheduled' ? 'scheduled' + (l.hours ? ', ' + l.hours : '') : l.status + (l.hours && l.status === 'open' ? ', ' + l.hours : '');
-const MAPZONE = {bowl:"bowl", lakeside:"outback", northridge:"outback", stella:"outback"};
+const MAPZONE = {bowl:"bowl", lakeside:"outback", northridge:"outback", cedar:"outback", stella:"outback"};
 let mapSel = null;
 function drawMap(r) {
   const ZR = zonesRanked(r), rank = Object.fromEntries(ZR.map((z, i) => [z.id, i]));
@@ -837,7 +837,7 @@ function drawMap(r) {
 }
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { const r = D.report[sel], zs = Object.keys(ZPOLY[t.dataset.m]); hiZone = zonesRanked(r).map(z => z.id).find(id => zs.includes(id)); mapSel = t.dataset.m; mapLock = hiZone; render(); }));
 let mapLock = null;
-const ZCHAIRS = {bowl: ["Lakeview Triple", "Basin Express", "Great Escape Quad", "Sunnyside Double", "Creekside Express"], lakeside: ["Colburn Triple"], northridge: ["Idyle Our T-Bar", "Cedar Park Express"], stella: ["Stella Express"]};
+const ZCHAIRS = {bowl: ["Lakeview Triple", "Basin Express", "Great Escape Quad", "Sunnyside Double", "Creekside Express"], lakeside: ["Colburn Triple"], northridge: ["Idyle Our T-Bar", "Cedar Park Express"], cedar: ["Cedar Park Express"], stella: ["Stella Express"]};
 // Today, zones you can actually ski rank ahead of closed ones (closed zones keep their order behind them).
 function zonesRanked(r) { const z = r.zones.slice(); if (D.resort) z.sort((a, b) => zoneShut(a.id, r) - zoneShut(b.id, r)); return z; }
 function zoneOpenOn(id, i) {
@@ -862,7 +862,10 @@ function zoneReport(r, rank) {
     if (scoured) lines.push('Wind is stripping it, so expect firm, scraped snow up top.');
     if (crust) { const L = today ? liftsNow() : null, upHere = L ? L.up.filter(n => (ZCHAIRS[id] || []).includes(n)) : null;
       lines.push(L && !upHere.length ? 'Rain crust down low, and ' + (L.ch.filter(n => (ZCHAIRS[id] || []).includes(n)).join(' and ') || 'nothing running') + " doesn't get you above it. You're fucked." : 'Rain crust down low, so keep it up high' + (L ? ' on ' + upHere.join(' and ') : ' where you can') + '.'); }
-    if (!loaded && !scoured && !crust) lines.push(r.tmed >= 2 ? 'Fresh snow, no wind bullshit. Go ski it.' : 'Nothing special. Ski it for the terrain, because the snow sure as hell isn\'t the draw.');
+    // 12/19: the zone note reads the same snow the score uses (measured today + what's still soft), not the raw model median.
+    const zi = D.report.indexOf(r), zds = zi >= 0 && zi < 5 ? daySnow(zi) : null, zk = zi >= 0 && zi < 5 ? stokeScore(zi) : null;
+    const zFresh = (zds && zds.snow >= 2) || (zk && zk.why2.some(w => /still soft/.test(w))) || r.tmed >= 2;
+    if (!loaded && !scoured && !crust) lines.push(zFresh ? 'Fresh snow, no wind bullshit. Go ski it.' : 'Nothing special. Ski it for the terrain, because the snow sure as hell isn\'t the draw.');
   }
   if (lines.length) box.append(el('p','zrt', lines.join(' ')));
   // lifts
@@ -1334,6 +1337,8 @@ function consistency() {
     const sg = Math.max(+D.resort.obs.summit.WindGustsMph || 0, +D.resort.obs.summit.WindStrengthMph || 0), wm = /gusts to (\d+) mph/.exec(txt('skstory'));
     if (wm && +wm[1] < sg) bad.push('Wind says ' + wm[1] + ' mph, summit sensor reads ' + sg);
   }
+  // Every open run on the Outback side belongs to a ranked zone (12/19: Cedar Park opened and its runs sat on no zone).
+  if (!CLOSED && D.resort) { const lost = D.resort.trails.filter(t => t.status === 'open' && !t.zone && t.chair && t.chair !== 'Musical Carpet' && !(ZCHAIRS.bowl || []).includes(t.chair)); if (lost.length >= 3) bad.push('Open runs with no map zone: ' + lost.slice(0, 5).map(t => t.name).join(', ')); }
   // Right now panel shows the same measured number the score uses.
   if (!CLOSED && D.resort && daySnow(0).rIn != null && !txt('now').includes(daySnow(0).rIn + '″')) bad.push('Right now panel is missing the measured ' + daySnow(0).rIn + '″');
   return bad;

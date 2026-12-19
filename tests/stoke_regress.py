@@ -8,7 +8,7 @@ CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.whi
 PROBE = """
 try{const o={};o.s=[0,1,2,3,4].map(i=>stokeScore(i).s);o.why=[0,1,2].map(i=>stokeScore(i).why2.join(' | '));
 o.sum=[0,1,2,3,4].map(i=>daySum(i));o.tips=[0,1,2,3,4].map(i=>D.report[i].tips.map(t=>planFix(i,D.report[i],t)).filter(Boolean).join(' '));
-o.lede=document.getElementById('lede').innerText;o.now=document.getElementById('now').innerText;o.grid=[0,1,2].map(g=>TL.filter(q=>q.gday===g).map(skier).join(' '));o.bad=consistency();o.err=null;document.body.setAttribute('data-t',JSON.stringify(o));}
+o.lede=document.getElementById('lede').innerText;o.now=document.getElementById('now').innerText;o.grid=[0,1,2].map(g=>TL.filter(q=>q.gday===g).map(skier).join(' '));o.bad=consistency();o.znote=(()=>{const out=[];document.querySelectorAll('g.badge').forEach(g=>{g.dispatchEvent(new MouseEvent('click'));out.push(document.getElementById('zrep').innerText)});return out.join(' || ')})();o.err=null;document.body.setAttribute('data-t',JSON.stringify(o));}
 catch(e){document.body.setAttribute('data-t',JSON.stringify({err:String(e.stack)}))}
 """
 def probe(d, when):
@@ -79,9 +79,15 @@ check("12/18 am: a storm-warning forecast total is not new snow", "17″" not in
 # 12/19 6 AM: "Cruise Gypsy... ride Midway" was listed as "Just opened"; the real opening was Cedar Park.
 o = probe(fx("2026-12-19-6am.json"), "2026-12-19T14:40:00Z")
 check("12/19 am: just-opened names only what the report says opens", "Cedar Park" in o["sum"][0] and "Gypsy" not in o["sum"][0], o["sum"][0])
+# 12/19 noon: Cedar Park opened, its runs had no map zone, and North Ridge said "the snow sure as hell isn't the draw" on a 10″-in-48h day.
+o = probe(fx("2026-12-19-noon-nocedar.json"), "2026-12-19T19:55:00Z")
+check("12/19 noon (old data): audit flags open runs with no zone", any("no map zone" in b for b in (o.get("bad") or [])), str(o.get("bad")))
+o = probe(fx("2026-12-19-6am.json"), "2026-12-19T19:55:00Z")
+check("12/19: no 'snow isn't the draw' zone note on a day with soft snow", "isn't the draw" not in o["znote"] and "Cedar Park" in o["znote"], o["znote"][:400])
 # 12/18 Ryan: nothing on the page may contradict itself. Run the consistency audit on every fixture at several times of day.
 import glob
 for f in sorted(glob.glob(os.path.join(HERE, "fixtures", "*.json"))):
+    if "nocedar" in f: continue
     d = json.load(open(f)); day = d["report"][0]["day"]
     for hh in ("14:40", "20:50", "02:30"):
         when = day + "T" + hh + ":00Z"

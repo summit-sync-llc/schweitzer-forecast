@@ -20,6 +20,7 @@ ZONES = [
  dict(id="bowl", name="Schweitzer Bowl", lifts="Lakeview, Great Escape: The Face, A/B/C Chutes, Headwall, Pend Oreille", aspect=120, faces="E–SE–S", low=4700, note="Front side (south bowl). Lakeview chutes and South Bowl chutes are the steepest lines"),
  dict(id="lakeside", name="Lakeside Chutes & Colburn", lifts="Colburn Triple: Lakeside Chutes, Misfortune, Whiplash, Australia", aspect=62, faces="NE–E", low=4300, note="Right below the Sky House crest. Exposed, rock bands, little room for error"),
  dict(id="northridge", name="North Ridge & Siberia", lifts="Idyle Our T-bar, Cedar Park: Siberia, Wayne's Woods, Pucci's Chute, Study Hall, Detention", aspect=133, faces="SE–S", low=4200, note="Tight, technical trees off the north ridge"),
+ dict(id="cedar", name="Cedar Park", lifts="Cedar Park Express: Roller Ghoster, Kaniksu, Know Fun, Have Fun, Snow Ghost", aspect=20, faces="N–NE", low=3960, note="Middle of the Outback off Cedar Park Express. Trees and groomers down to the Outback base. Aspect estimated from the trail map"),
  dict(id="stella", name="Stella glades", lifts="Stella: Cathedral, Kathy's Yard Sale, Glade-iater, G-3, Phineas' Forest", aspect=345, faces="N–NW", low=3960, note="Long tree runs to the Outback base. Shaded, holds cold snow"),
 ]
 
@@ -218,7 +219,7 @@ try:
 except Exception: errors.append("IPAC avalanche forecast")
 
 # Cross-check loaded zones against IPAC problems (today and tomorrow only: that's what IPAC covers)
-ASP = {"bowl": ["east", "southeast", "south"], "lakeside": ["northeast", "east"], "northridge": ["southeast", "south"], "stella": ["north", "northwest"]}
+ASP = {"bowl": ["east", "southeast", "south"], "lakeside": ["northeast", "east"], "northridge": ["southeast", "south"], "stella": ["north", "northwest"], "cedar": ["north", "northeast"]}
 if avy:
     for r in report[:2]:
         for z in r["zones"]:
@@ -245,6 +246,7 @@ if not cams: cams = [dict(title="Schweitzer webcams", url="https://www.schweitze
 ZONE_RUNS = {
  "lakeside": ["Lakeside Chutes", "Lakeside Runout", "Misfortune", "Whiplash", "Australia", "Toomey's Trail", "Toomey's Runout", "Shoot the Moon", "Debbie Sue", "Blue Grass", "Casper", "Will's Runout", "Right On", "Triple Bypass", "North Bowl Chutes"],
  "northridge": ["Siberia", "Siberia Runout", "Upper Siberia Road", "Wayne's Woods", "Pucci's Chute", "Kohli's Big Timber", "Downhill Run", "Colburn School", "Study Hall", "Detention", "Recess", "Hall Pass", "Cut Off", "North Ridge", "Little Blue Ridge Run"],
+ "cedar": ["Kaniksu (upper)", "Kaniksu (lower)", "Kaniksu Woods", "Slapshot", "Roller Ghoster", "Have Fun (upper)", "Have Fun (lower)", "Know Fun", "Snow Ghost (upper)", "Snow Ghost (lower)", "Gitback", "Cedar Park", "Home School"],
  "stella": ["Stella's Run", "Cathedral Aisle", "West Cathedral", "Kathy's Yard Sale", "Glade-iator", "G-3 (upper)", "G-3 (lower)", "Phineas' Forest", "Phineas' Runout", "No Joke", "No Joke Runout", "Revenge", "Timber Cruiser", "SARS Spur", "Spring Board", "Short Cut", "Vagabond"]}
 resort = None
 try:
