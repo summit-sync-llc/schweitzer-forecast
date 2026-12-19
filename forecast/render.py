@@ -411,7 +411,11 @@ function reportInfo() {
   const allUps = ups.concat(...(R.report_history || []).slice().reverse().map(t => split(t.replace(/\s+/g, ' ').trim())));
   const first = ups[0] || ['', txt], body = first[1].split(/Mountain Deals:/i)[0].trim(), main = txt.split(/Mountain Deals:|As a friendly reminder/i)[0].toLowerCase();
   const base = n => n.replace(/\s*\((lower|middle|upper)\)$/i, ''), openN = [...new Set(R.trails.filter(t => t.status === 'open').map(t => base(t.name)))];
-  const named = /open/i.test(body) ? openN.filter(n => n.length > 3 && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\']/g, '.') + '\\b', 'i').test(body)) : [];
+  // 12/19: only names in a sentence that says it opens (today), not every run the report mentions ("Cruise Gypsy..." isn't an opening).
+  const liftN = R.lifts.filter(l => l.status === 'open' || l.status === 'scheduled').map(l => l.name);
+  const opSents = body.split(/(?<=[.!?])\s+/).filter(t => /\b(open(s|ing|ed)?|debut\w*|now spinning)\b/i.test(t) && (/\btoday\b/i.test(t) || !/\b(tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week|soon)\b/i.test(t)));
+  const esc = n => n.replace(/[.*+?^${}()|[\]\\']/g, '.'), short = n => n.replace(/\s+(Express|Quad|Triple|Double|T-Bar|Chair)$/i, '');
+  const named = [...new Set([...liftN, ...openN].filter(n => n.length > 3 && opSents.some(t => new RegExp('\\b' + esc(short(n)) + '\\b', 'i').test(t))))];
   // New snow the resort reports in words ("an inch of new snow on the village stake", "picked up 2”", "just a dusting"),
   // from today's newest update only, sentence by sentence. Skips recaps ("we reported 4 inches yesterday") and forecasts.
   let newIn = null, newWhere = null, newUpd = null, newTop = null, newVil = null;

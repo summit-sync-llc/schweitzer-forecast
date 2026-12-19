@@ -76,6 +76,9 @@ check("12/16 am: no 'Firm day' plan or corduroy-only notes the day after a dump"
 # 12/18 6 AM: "Winter Storm Warning with up to 17" forecasted over the next 3 days" was read as 17" new. Resort measured 6" village / 7" summit.
 o = probe(fx("2026-12-18-6am.json"), "2026-12-18T14:40:00Z")
 check("12/18 am: a storm-warning forecast total is not new snow", "17″" not in o["why"][0] and "7″ new" in o["why"][0], o["why"][0])
+# 12/19 6 AM: "Cruise Gypsy... ride Midway" was listed as "Just opened"; the real opening was Cedar Park.
+o = probe(fx("2026-12-19-6am.json"), "2026-12-19T14:40:00Z")
+check("12/19 am: just-opened names only what the report says opens", "Cedar Park" in o["sum"][0] and "Gypsy" not in o["sum"][0], o["sum"][0])
 # 12/18 Ryan: nothing on the page may contradict itself. Run the consistency audit on every fixture at several times of day.
 import glob
 for f in sorted(glob.glob(os.path.join(HERE, "fixtures", "*.json"))):
