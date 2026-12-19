@@ -282,7 +282,7 @@
     "Lakeview Triple": "open",
     "Musical Carpet": "open",
     "Sunnyside Double": "closed",
-    "Cedar Park Express": "open",
+    "Cedar Park Express": "scheduled",
     "Colburn Triple": "open",
     "Idyle Our T-Bar": "closed",
     "Stella Express": "closed"
@@ -299,6 +299,6 @@
   "2026-12-16": 0.0,
   "2026-12-17": 2.0,
   "2026-12-18": 9.0,
-  "2026-12-19": 9.0
+  "2026-12-19": 3.0
  }
 }
