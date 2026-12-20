@@ -1,0 +1,24 @@
+.rd{background:#0b0b10;border:1px solid #1d1d27;border-radius:16px;padding:16px;margin:16px 0}
+.rd h2{margin:0 0 2px;font-size:28px;letter-spacing:.5px;color:#fff}
+.rd .rd-sub{font-size:13px;color:#8d97a8;margin:0 0 12px}
+.rd-map{position:relative;height:min(62vw,420px);min-height:280px;border-radius:12px;overflow:hidden;background:#0e0f14}
+.rd-map .leaflet-container{background:#0e0f14}
+.rd:not(.live) .rd-map::after{content:"Tap to pan & zoom";position:absolute;left:10px;top:10px;z-index:500;font:600 11px Inter,sans-serif;color:#cfd6e4;background:#000a;padding:4px 8px;border-radius:999px;pointer-events:none}
+.rd-gif{width:100%;height:100%;object-fit:contain;background:#000}
+.rd-ctl{display:flex;align-items:center;gap:12px;margin-top:12px}
+.rd-play{flex:0 0 40px;height:40px;border-radius:50%;border:0;cursor:pointer;background:linear-gradient(135deg,#7c5cff,#e0559b);position:relative}
+.rd-play::before{content:"";position:absolute;left:15px;top:12px;border-left:13px solid #fff;border-top:8px solid transparent;border-bottom:8px solid transparent}
+.rd-play.on::before{left:14px;top:13px;width:4px;height:14px;border:0;background:#fff;box-shadow:8px 0 0 #fff}
+.rd-bar{flex:1;accent-color:#a78bfa;height:4px}
+.rd-time{flex:0 0 auto;font:600 13px Inter,sans-serif;color:#e6e9f0;min-width:120px;text-align:right;font-variant-numeric:tabular-nums}
+.rd-src{font-size:11px;color:#6b7383;margin-top:8px}
+.rd-pin{position:relative}
+.rd-pin i{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px #7c5cff88,0 0 18px #e0559b}
+.rd-pin b{position:absolute;left:12px;top:-10px;font:700 13px "Big Shoulders Display",Inter,sans-serif;letter-spacing:.4px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap}
+.rd-legend{display:flex;align-items:center;gap:6px;font-size:11px;color:#8d97a8;margin-top:6px}
+.rd-legend span{height:6px;flex:1;max-width:160px;border-radius:3px;background:linear-gradient(90deg,#88ddee,#0099cc,#0077aa,#005588,#ffee00,#ffaa00,#ff4400,#c10000)}
+.rd .leaflet-control-zoom{border:0!important;box-shadow:0 2px 10px #0008}
+.rd .leaflet-control-zoom a{background:#16171e;color:#e6e9f0;border-color:#262833}
+.rd .leaflet-control-zoom a:hover{background:#22232c}
+.rd .leaflet-control-attribution{background:#000a!important;color:#8d97a8;font-size:10px;border-radius:6px 0 0 0}
+.rd .leaflet-control-attribution a{color:#a7b0c0}

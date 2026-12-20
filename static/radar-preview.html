@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Radar preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="radar.css">
+<style>body{margin:0;background:#000;color:#e6e9f0;font:15px/1.45 Inter,sans-serif}.wrap{max-width:1100px;margin:0 auto;padding:16px}</style></head>
+<body><div class="wrap">
+<section class="rd" id="radar">
+  <h2>RADAR</h2><p class="rd-sub">Last hour of radar around the Inland Northwest. Hit play to see which way it's moving.</p>
+  <div class="rd-map"></div>
+  <div class="rd-ctl"><button class="rd-play" type="button" aria-label="Play"></button><input class="rd-bar" type="range" min="0" max="6" value="6" aria-label="Radar time"><span class="rd-time">loading…</span></div>
+  <div class="rd-src">Radar: RainViewer composite (NWS NEXRAD). Map: © OpenStreetMap, © CARTO.</div>
+</section></div>
+<script src="leaflet.js"></script><script src="radar.js"></script><script>initRadar(document.getElementById('radar'));</script>
+</body></html>
