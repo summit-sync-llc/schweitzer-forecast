@@ -326,7 +326,7 @@
    }
   },
   "2026-12-20": {
-   "gust": 22,
+   "gust": 25,
    "status": {
     "Basin Express": "open",
     "Creekside Express": "open",
@@ -334,7 +334,7 @@
     "Lakeview Triple": "open",
     "Musical Carpet": "open",
     "Sunnyside Double": "closed",
-    "Cedar Park Express": "open",
+    "Cedar Park Express": "scheduled",
     "Colburn Triple": "open",
     "Idyle Our T-Bar": "closed",
     "Stella Express": "closed"
@@ -352,6 +352,6 @@
   "2026-12-17": 2.0,
   "2026-12-18": 9.0,
   "2026-12-19": 3.0,
-  "2026-12-20": 3.0
+  "2026-12-20": 1.0
  }
 }
