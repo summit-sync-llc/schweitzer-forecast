@@ -1065,7 +1065,7 @@ function skier(x) {
   } else if (crust) {
     feel = vary(b.tv < 28 ? 'ice' : 'crustsoft', x);
   } else if (buriedNow && (x.gday === 1 || (_d0.ob || 0) < 3)) {
-    feel = vary('leftover', x, sn(x.gday === 0 && (_d0.ob || 0) < 3 && _d0.prior ? _d0.prior.tot : _d0.ob || 0));
+    feel = vary('leftover', x, sn(Math.max(_d0.ob || 0, _d0.prior ? _d0.prior.tot || 0 : 0)));
   } else if (windy && T <= 26 && !hosed) {
     feel = vary('wind', x);
   } else feel = vary(T <= 26 ? 'groom' : 'firm', x);
