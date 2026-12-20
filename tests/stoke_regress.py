@@ -84,6 +84,9 @@ o = probe(fx("2026-12-19-noon-nocedar.json"), "2026-12-19T19:55:00Z")
 check("12/19 noon (old data): audit flags open runs with no zone", any("no map zone" in b for b in (o.get("bad") or [])), str(o.get("bad")))
 o = probe(fx("2026-12-19-6am.json"), "2026-12-19T19:55:00Z")
 check("12/19: no 'snow isn't the draw' zone note on a day with soft snow", "isn't the draw" not in o["znote"] and "Cedar Park" in o["znote"], o["znote"][:400])
+# 12/19 8 PM: Sunday AM note said "Put the fat skis away" the morning after 10″ in 48 h. Locals know where the stashes are.
+o = probe(fx("2026-12-19-8pm.json"), "2026-12-20T04:00:00Z")
+check("12/19 eve: no 'fat skis away' and Sunday AM talks stashes after 10 inches in 48 h", "fat skis" not in o["grid"][1] and re.search(r"stash|leftover|Second-day|chop", o["grid"][1], re.I) is not None, o["grid"][1][:400])
 # 12/18 Ryan: nothing on the page may contradict itself. Run the consistency audit on every fixture at several times of day.
 import glob
 for f in sorted(glob.glob(os.path.join(HERE, "fixtures", "*.json"))):

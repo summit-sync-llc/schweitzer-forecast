@@ -960,13 +960,13 @@ function ribbon(OR) {
 // Snow-feel lines for the forecast blocks: a pool per surface, rotated by date and block so neighbouring
 // blocks never read the same. n = amount string (e.g. 1.2″). Keep adding lines; never collapse a pool to one.
 const FEEL = {
-  groom: ["Cold, packed, and fast. Corduroy that holds an edge all day.", "Carve it up before the Spokane crowd shows up and scrapes it off.", "Fast cord, cold snow. Go put a bend in your skis.", "No pow, no problem. Cold groomers, go fast, scare a ski patroller.", "Packed and cold. Ski it like you stole it.",
+  groom: ["Cold, packed, and fast. Corduroy that holds an edge all day.", "Carve it up before the Spokane crowd shows up and scrapes it off.", "Fast cord, cold snow. Go put a bend in your skis.", "Cold groomers. Go fast, scare a ski patroller, then go hunt stashes in the trees.", "Packed and cold. Ski it like you stole it.",
     () => 'Corduroy day. Fresh cord at 9, hardpack by 11. Get there early or ski scraped-off moguls with the Jerrys.',
     () => 'Chalky and fast. Arc it, lean on it, pretend you\'re on the World Cup until a kid in a pizza wedge cuts you off.',
-    () => 'Packed powder, edges bite. A pure carving day. Put the fat skis away, ya poser.',
+    () => 'Packed powder, edges bite. Carve the groomers, then go dig in the trees where the locals hide the goods.',
     () => 'Dry, grippy groomers. Speed check optional. Ski patrol\'s radar gun is not.',
     () => 'Hardpack hero turns. Good day to work on your form instead of blaming the snow.',
-    () => 'Groomers are buttery. The off-piste is a Kraft single of old tracks. Choose wisely.'],
+    () => 'Groomers are buttery. Off-piste is tracked up where the tourists go, so ski where they don\'t.'],
   hero: ["{n} of fresh on a soft base. Grippy, forgiving, and you'll brag about it at Pucci's.", "Hero conditions: {n} of fresh. Ski the stuff you usually sideslip.", "Soft and grippy with {n} of fresh. Even Jerry from Spokane is linking turns.", "Confidence snow. {n} of fresh. Go take the line you've been chickening out of.",
     n => n + ' of soft fresh on a good base. Even your buddy who "used to race" looks decent.',
     n => 'Recycled-pow vibes. ' + n + ' of fresh fills in the tracks. Low-tide powder, high-tide ego.',
@@ -1049,7 +1049,7 @@ function skier(x) {
   const lowOnly = hosed && !night, S = q => lowOnly ? (q.b.sv || 0) : (q.b.ss || 0), place = lowOnly ? " on what's open" : ' up top';
   const recent = back(3).reduce((a, q) => a + S(q), 0), now = S(x), tot = now + recent;
   // 3″+ measured today buries whatever thaw or rain the models had earlier: no crust/boilerplate talk through tomorrow.
-  const _d0 = D.resort ? daySnow(0) : null, buriedNow = !!_d0 && x.gday >= 0 && x.gday <= 1 && ((_d0.ob || 0) >= 3 || (!EVE && x.gday === 0 && _d0.prior && (_d0.prior.v24 || 0) >= 3));
+  const _d0 = D.resort ? daySnow(0) : null, buriedNow = !!_d0 && x.gday >= 0 && x.gday <= 1 && ((_d0.ob || 0) >= 3 || (!EVE && x.gday === 0 && _d0.prior && (_d0.prior.v24 || 0) >= 3) || (_d0.prior && (_d0.prior.tot || 0) >= 6));  // 12/19 Ryan: 10″ in 48 h = stashes for locals, never 'fat skis away'
   const P48 = D.past48, crust = !buriedNow && (back(8).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) || (i < 6 && !!P48 && (P48.tvmax > 33 || P48.rv > 0.05) && back(8).reduce((a, q) => a + (q.b.ss || 0), 0) < 3)) && b.tv < 32;
   const windy = back(3).concat([x]).some(q => q.b.g >= 25);
   const T = lowOnly ? b.tv : b.ts, rainV = b.rv >= 0.02 && b.sv < 0.05, rainB = b.rb >= 0.02 && b.sb < 0.05;
