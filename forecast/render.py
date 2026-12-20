@@ -233,7 +233,7 @@ table th{color:#8b8b99}th,td{border-color:#1d1d27}
 details>summary{cursor:pointer}
 .map{background:#111}.liftcap{background:#000c}
 .fx i{background:#fff;opacity:.55}
-</style></head><body>
+</style><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="radar.css"></head><body>
 <section class="band hero"><div class="fx" id="fx" aria-hidden="true"></div><div class="wrap">
 <a class="sponsor" href="https://vexoapp.ai/?utm_source=ski-forecast&utm_medium=sponsor&utm_campaign=schweitzer" target="_blank" rel="sponsored noopener">
   <span class="sp-l">Sponsored by</span><img src="vexo-logo.png" alt="VEXO" onerror="this.remove()"><b class="sp-w">VEXO</b></a>
@@ -246,6 +246,12 @@ details>summary{cursor:pointer}
 <p class="legend-h">Score is the stoke meter for each day. Snow is the overnight plus day median up top. Bars show confidence. Color runs red (sucks) to orange, gold, teal, violet, and pink (holy shit).</p>
 <p class="alertbar" id="alertbar" hidden></p>
 <div class="now" id="now" hidden></div>
+<section class="rd" id="radar">
+  <h2>RADAR</h2><p class="rd-sub">Last hour of radar around the Inland Northwest. Hit play to see which way it's moving.</p>
+  <div class="rd-map"></div>
+  <div class="rd-ctl"><button class="rd-play" type="button" aria-label="Play"></button><input class="rd-bar" type="range" min="0" max="6" value="6" aria-label="Radar time"><span class="rd-time">loading…</span></div>
+  <div class="rd-src">Radar: RainViewer composite (NWS NEXRAD). Map: © OpenStreetMap contributors.</div>
+</section>
 <div class="now says" id="says" hidden></div>
 </div></section>
 
@@ -1347,4 +1353,4 @@ buildBoard(); lede(); render(); grid5(); jump(false); stoke(); sick(); scorecard
 try { const _c = consistency(); if (_c.length) console.warn('Page contradictions:', _c); window.__contradictions = _c; } catch (e) { console.warn('consistency check failed', e); }
 setInterval(() => { const s = $('gscroll'), keep = s.scrollLeft; render(); grid5(); s.scrollLeft = keep; }, 5 * 60e3);
 }
-</script></body></html>'''
+</script><script src="leaflet.js" defer></script><script src="radar.js" defer></script><script>addEventListener('load',()=>{try{window.initRadar&&initRadar(document.getElementById('radar'))}catch(e){console.warn('radar',e)}});</script></body></html>'''

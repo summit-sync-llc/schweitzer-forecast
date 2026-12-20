@@ -26,12 +26,12 @@
       scrollWheelZoom: false, attributionControl: true, fadeAnimation: true});
     L.control.zoom({position: 'topright'}).addTo(map);
     map.attributionControl.setPrefix(false);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',
-      {subdomains: 'abcd', maxZoom: 19, attribution: '© OpenStreetMap · © CARTO · Radar © RainViewer'}).addTo(map);
-    map.createPane('labels'); map.getPane('labels').style.zIndex = 450; map.getPane('labels').style.pointerEvents = 'none';
+    // 12/20: CARTO basemaps now need an API key (they showed an "API key required" watermark). OpenStreetMap's own tiles
+    // are keyless; a CSS filter on this layer only turns them dark. The radar layers are not filtered.
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      {maxZoom: 19, className: 'rd-base', attribution: '© OpenStreetMap contributors · Radar © RainViewer'}).addTo(map);
     const layers = frames.map(f => L.tileLayer(meta.host + f.path + '/512/{z}/{x}/{y}/2/1_1.png',
       {tileSize: 512, zoomOffset: -1, maxNativeZoom: 7, maxZoom: 8, opacity: 0, zIndex: 300}).addTo(map));
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png', {subdomains: 'abcd', pane: 'labels'}).addTo(map);
     const pin = L.divIcon({className: 'rd-pin', html: '<i></i><b>Schweitzer</b>', iconSize: [0, 0]});
     L.marker(PIN, {icon: pin, keyboard: false, interactive: false}).addTo(map);
     // tap/click to let the map take gestures; otherwise the page scrolls straight past it (no scroll traps on phones)
