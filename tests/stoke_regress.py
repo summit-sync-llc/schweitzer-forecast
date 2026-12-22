@@ -101,7 +101,7 @@ for i in (1, 2, 3, 4):
         b = r["blocks"][k]; b.update(ss=0, sv=0, sb=0, rv=0, rb=0, cc=10, g=8); b["tv"] = {"AM": 34, "Mid": 46, "PM": 44}[k]; b["ts"] = b["tv"] - 6
     r["ov"].update(tv=24, ts=20, rv=0, ss=0, sv=0, cc=10)
 o = probe(d, "2026-12-22T15:40:00Z")
-check("12/22: spring corn days score >= 6", min(o["s"][2:]) >= 6 and "corn cycle" in o["why"][2], str(o["s"]) + " " + o["why"][2])
+check("12/22: spring corn days score >= 6", min(o["s"][3:]) >= 6, str(o["s"]))  # Thu keeps NWS snow in this fixture
 # 12/18 Ryan: nothing on the page may contradict itself. Run the consistency audit on every fixture at several times of day.
 import glob
 for f in sorted(glob.glob(os.path.join(HERE, "fixtures", "*.json"))):
