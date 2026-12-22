@@ -91,6 +91,17 @@ check("12/19 eve: no 'fat skis away' and Sunday AM talks stashes after 10 inches
 # texts the resort stamped today; with that history gone the page must read today's 1 inch.
 o = probe(fx("2026-12-22-6am.json"), "2026-12-22T14:20:00Z")
 check("12/22 am: yesterday's 14 inches not counted as new today", "14″ new" not in o["why"][0] and "Overnight\t14" not in o["now"], o["why"][0])
+# 12/22 Ryan: score the skiing, not only new snow. Wed after 15" in 48 h, cold, no thaw was 3/10; spring corn must score well.
+o = probe(fx("2026-12-22-630am.json"), "2026-12-22T15:40:00Z")
+check("12/22: Wed after the dump, cold, >= 5", o["s"][1] >= 5, str(o["s"]) + " " + o["why"][1])
+d = fx("2026-12-22-630am.json"); d["resort"]["report_history"] = []
+for i in (1, 2, 3, 4):
+    r = d["report"][i]
+    for k in ("AM", "Mid", "PM"):
+        b = r["blocks"][k]; b.update(ss=0, sv=0, sb=0, rv=0, rb=0, cc=10, g=8); b["tv"] = {"AM": 34, "Mid": 46, "PM": 44}[k]; b["ts"] = b["tv"] - 6
+    r["ov"].update(tv=24, ts=20, rv=0, ss=0, sv=0, cc=10)
+o = probe(d, "2026-12-22T15:40:00Z")
+check("12/22: spring corn days score >= 6", min(o["s"][2:]) >= 6 and "corn cycle" in o["why"][2], str(o["s"]) + " " + o["why"][2])
 # 12/18 Ryan: nothing on the page may contradict itself. Run the consistency audit on every fixture at several times of day.
 import glob
 for f in sorted(glob.glob(os.path.join(HERE, "fixtures", "*.json"))):
