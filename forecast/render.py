@@ -570,6 +570,28 @@ function stokeScore(i) {
   }
   return _held || k;
 }
+// Soft snow still lying around at the start of day i (i >= 1): yesterday's snow plus what survived from before it.
+const _sb = {};
+function softBank(i) {
+  if (i in _sb) return _sb[i];
+  let v;
+  if (i <= 0) v = 0;
+  else {
+    const p = daySnow(i - 1), r = D.report[i - 1], BL = ['AM','Mid','PM'].map(k => r.blocks[k]).filter(Boolean);
+    const before = i - 1 === 0 ? (p.prior ? Math.max(0, p.prior.tot - (p.ob || 0)) : 0) : softBank(i - 1);
+    const warm = BL.length ? Math.max(...BL.map(b => b.tv)) : 0;
+    const keep = p.melt ? 0 : warm <= 25 ? 0.75 : 0.55;
+    v = p.melt && p.snow < 3 ? 0 : keep * (p.snow + before) + (p.melt ? p.snow * 0.5 : 0);
+  }
+  return (_sb[i] = v);
+}
+function cornDay(i) {
+  const r = D.report[i], BL = ['AM','Mid','PM'].map(k => r.blocks[k]).filter(Boolean);
+  if (!BL.length || !r.ov) return false;
+  const hi = Math.max(...BL.map(b => Math.max(b.tv, b.ts))), lo = Math.min(r.ov.tv, r.ov.ts);
+  const wet = BL.some(b => b.rv >= 0.03), cc = BL.map(b => b.cc).filter(v => v != null).sort((a, b) => a - b)[Math.floor(BL.length / 2)];
+  return !wet && daySnow(i).snow < 1 && lo <= 30 && hi >= 36 && hi <= 55 && cc != null && cc < 60;
+}
 function stokeScore0(i) {
   const r = D.report[i], isToday = i === 0 && !!D.resort, TR = D.resort ? terrain() : null, OR = isToday ? TR.OR : null, L = TR ? TR.L : null;
   const BL = [r.ov, ...['AM','Mid','PM'].map(k => r.blocks[k])].filter(Boolean), why2 = [];
@@ -579,16 +601,20 @@ function stokeScore0(i) {
   // A thaw or rain early in the 48 h window doesn't matter once 3″+ of new snow has buried it.
   const buried = i === 0 && (ob >= 3 || (DS.prior && (DS.prior.v24 || 0) >= 3));
   if (i === 0) carry = (P48 || DS.prior) && (buried || !P48 || !(P48.tvmax > 33 || P48.rv > 0.05)) ? 0.4 * (DS.prior ? Math.max(0, DS.prior.tot - (ob || 0)) : (P48.ss || 0)) : 0;  // 12/16: past48 can be missing; the stakes' 48 h still counts
-  else { const p1 = daySnow(i - 1); if (!p1.melt) { carry = 0.4 * p1.snow; if (i >= 2) { const p2 = daySnow(i - 2); if (!p2.melt) carry += 0.2 * p2.snow; } } }
+  // 12/22 Ryan: score the skiing, not just the new snow. Recent snow stays soft in the trees and on shaded aspects for days
+  // when it stays cold, so later days keep a decaying bank of it (75% survives a cold day, 55% a mild one, none after a melt).
+  else carry = DS.melt ? 0 : Math.min(4, 0.4 * softBank(i)) * (snow >= 6 ? 0.5 : 1);  // a thaw day turns old pow to mush or corn
   const eff = snow + carry;
   if (isToday && ob != null) why2.push(ob >= 1 ? ob + '″ new ' + (/stake/.test(DS.src) ? 'overnight' : 'today') + ' (' + DS.src + ')' : ob > 0 ? 'a dusting overnight (' + DS.src + ')' : 'no new snow overnight (' + DS.src + ')');
   else if (snow >= 0.3) why2.push(sn(snow) + ' new' + (DS.nws && DS.nws.full && DS.nws.hi > 0 ? ' (NWS + models)' : ''));
   if (isToday && DS.prior && DS.prior.tot >= 1) why2.push((DS.prior.v24 != null && DS.prior.where === 'village' ? DS.prior.v24 + '″ last 24 h, ' : '') + DS.prior.tot + '″ last 48 h at the ' + DS.prior.where + (carry >= 1 ? ', still soft' : ''));
-  else if (carry >= 1) why2.push('on top of ' + sn(carry) + ' still soft from the last two days');
+  else if (carry >= 1) why2.push('recent snow still soft (cold, no thaw since)');
   // Surface: a thaw or rain with less than 3 inches on top since then skis like boilerplate.
   const thaw48 = !!P48 && (P48.tvmax > 33 || P48.rv > 0.05);
   const prevMelt = i === 0 ? thaw48 && !buried : daySnow(i - 1).melt || (i === 1 && thaw48 && daySnow(0).snow < 3);
-  const firmRisk = (prevMelt || (isToday && TR && TR.rep && TR.rep.firm)) && eff < 3;
+  // Spring: a hard overnight refreeze, then sun and 36-55°F by day = corn. That's great skiing, not boilerplate.
+  const corn = cornDay(i);
+  const firmRisk = !corn && (prevMelt || (isToday && TR && TR.rep && TR.rep.firm)) && eff < 3;
   const rain = ['AM','Mid','PM'].some(k => r.blocks[k] && r.blocks[k].rv >= 0.03 && r.blocks[k].sv < 0.05);
   let gust = Math.max(...BL.map(b => b.g || 0));
   if (isToday) { const og = ((D.resort.obs || {}).summit || {}).WindGustsMph; if (og != null && L.up.length) gust = Math.max(gust, +og); }
@@ -615,6 +641,7 @@ function stokeScore0(i) {
     if (isToday && OR.length && !TR.groomed && eff < 2) { s -= 0.5; why2.push('nothing groomed'); }
     if (isToday && TR.holds.length) { s -= 0.5; why2.push(TR.holds.join(', ') + ' on hold'); }
   }
+  if (corn) { s += 2; why2.push('corn cycle (refreezes overnight, softens by late morning)'); }
   if (firmRisk) { s -= 1.5; why2.push(isToday ? (prevMelt ? 'boilerplate (thaw or rain, nothing new on top)' : 'resort calls it firm') : 'firm from the melt'); }
   else if (isToday && ob != null && ob < 0.3 && eff < 1) s -= 0.5;
   // Crowds: today trusts the resort's parking lots; other days go by the calendar.
@@ -768,8 +795,8 @@ function daySum(i) {
     if (i === 0 && !CLOSED && DS.ob > 0 && DS.snow - DS.ob >= 0.3) out.push(DS.ob + '″ new so far' + (DS.src ? ' (' + DS.src + ')' : '') + ', plus about ' + sn(DS.snow - DS.ob) + ' more on the way today (' + sn(DS.snow) + ' total).');
     else if (DS.snow >= 0.3) out.push(sn(DS.snow) + ' of new snow' + (N && N.full && N.hi > 0 ? ' (NWS calls ' + N.txt + ', models ' + sn(DS.model) + ')' : '') + (DS.tonight > 0 ? ', and ' + DS.tonight + '″ is already on the stake' : '') + '.');
     else { const pv = i > 0 ? daySnow(i - 1) : null, pn = i > 0 ? (i === 1 && !CLOSED ? 'today' : D.report[i - 1].label.split(' ')[0]) : null;
-      const soft = !carry ? null : i === 0 && DS.prior && DS.prior.tot >= 1 ? 'the ' + DS.prior.tot + '″ from the last 48 h is' : pv && pv.snow >= 1 ? pn + '\'s ' + sn(pv.snow) + ' is' : 'the last couple days\' snow is';
-      out.push(soft ? 'No new snow, but ' + soft + ' still soft.' : 'No new snow. Corduroy and whatever the cats left you.'); }
+      const soft = !carry ? null : i === 0 && DS.prior && DS.prior.tot >= 1 ? 'the ' + DS.prior.tot + '″ from the last 48 h is' : 'the last few days\' snow is';
+      out.push(soft ? 'No new snow, but ' + soft + ' still soft' + (i > 0 ? ' in the trees and the shady stuff.' : '.') : 'No new snow. Corduroy and whatever the cats left you.'); }
     if (i === 1 && rp && rp.openTmrw) out.push((rp.opensTmrw.length ? rp.opensTmrw.join(' and ') + (rp.opensTmrw.length > 1 ? ' open' : ' opens') : 'More terrain opens') + ', so there\'s fresh real estate to burn.');
     if (i === 0 && rp && rp.named.length) out.push('Just opened: ' + rp.named.slice(0, 4).join(', ') + '.');
   }
