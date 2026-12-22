@@ -87,6 +87,10 @@ check("12/19: no 'snow isn't the draw' zone note on a day with soft snow", "isn'
 # 12/19 8 PM: Sunday AM note said "Put the fat skis away" the morning after 10″ in 48 h. Locals know where the stashes are.
 o = probe(fx("2026-12-19-8pm.json"), "2026-12-20T04:00:00Z")
 check("12/19 eve: no 'fat skis away' and Sunday AM talks stashes after 10 inches in 48 h", "fat skis" not in o["grid"][1] and re.search(r"stash|leftover|Second-day|chop", o["grid"][1], re.I) is not None, o["grid"][1][:400])
+# 12/22 6 AM: yesterday's 2:30 PM report ("14 inches") was stored as today's history and scored again. Build now keeps only
+# texts the resort stamped today; with that history gone the page must read today's 1 inch.
+o = probe(fx("2026-12-22-6am.json"), "2026-12-22T14:20:00Z")
+check("12/22 am: yesterday's 14 inches not counted as new today", "14″ new" not in o["why"][0] and "Overnight\t14" not in o["now"], o["why"][0])
 # 12/18 Ryan: nothing on the page may contradict itself. Run the consistency audit on every fixture at several times of day.
 import glob
 for f in sorted(glob.glob(os.path.join(HERE, "fixtures", "*.json"))):

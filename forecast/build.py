@@ -378,9 +378,12 @@ if resort and resort.get("report"):
         hp = os.path.join(OUT, "history.json")
         H = json.load(open(hp)) if os.path.exists(hp) else {}
         day = now.strftime("%Y-%m-%d"); RT = H.get("reports") or {}
-        if RT.get("day") != day: RT = {"day": day, "texts": []}
-        if resort["report"] not in RT["texts"]: RT["texts"] = (RT["texts"] + [resort["report"]])[-12:]
-        resort["report_history"] = [t for t in RT["texts"] if t != resort["report"]]
+        # 12/22: only keep a text if the resort stamped it today. Between midnight and the first morning update the feed still
+        # carries yesterday's report, which got stored as "today" and its 14" was scored again the next morning.
+        if RT.get("day") != day or "items" not in RT: RT = {"day": day, "items": []}
+        if str(resort.get("updated") or "")[:10] == day and resort["report"] not in [x["t"] for x in RT["items"]]:
+            RT["items"] = (RT["items"] + [{"u": resort.get("updated"), "t": resort["report"]}])[-12:]
+        resort["report_history"] = [x["t"] for x in RT["items"] if x["t"] != resort["report"] and str(x.get("u") or "")[:10] == day]
         H["reports"] = RT; json.dump(H, open(hp, "w"))
     except Exception as ex: errors.append("report history (" + type(ex).__name__ + ")")
 # Season snowpack vs. normal: NRCS SNOTEL Schweitzer Basin (738:ID:SNTL), start-of-day values.
