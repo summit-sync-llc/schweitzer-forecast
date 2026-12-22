@@ -241,6 +241,34 @@ try:
         cams.insert(0, dict(title="PanoCam: 360° from the Sky House (updates every 10 min in daylight)", url="https://schweitzer.roundshot.com/skyhouse/#/", zone=None))
 except Exception: errors.append("Schweitzer webcam list")
 if not cams: cams = [dict(title="Schweitzer webcams", url="https://www.schweitzer.com/mountain-info/webcam", zone=None)]
+# Upcoming events (Ryan 12/21): every event the resort publishes on its events page, no cutoff. The page embeds the
+# full list as JSON in a hidden <var class="results">. Past events are dropped at render time.
+events = []
+try:
+    req = urllib.request.Request("https://www.schweitzer.com/things-to-do/events", headers={"User-Agent": "Mozilla/5.0"})
+    ep = urllib.request.urlopen(req, timeout=60).read().decode("utf-8", "ignore")
+    i = ep.find("[{&quot;pageId")
+    seg = H_.unescape(ep[i:i + 600000]) if i >= 0 else ""
+    depth, j = 0, -1
+    for k, c in enumerate(seg):
+        if c == "[": depth += 1
+        elif c == "]":
+            depth -= 1
+            if depth == 0: j = k; break
+    for e in (json.loads(seg[:j + 1]) if j > 0 else []):
+        def iso(d):
+            try: m_, d_, y_ = d.split("/"); return f"{y_}-{int(m_):02d}-{int(d_):02d}"
+            except Exception: return None
+        st = iso(e.get("startDate") or "")
+        if not st: continue
+        events.append(dict(name=H_.unescape(e.get("name") or "").strip(), sub=H_.unescape(e.get("subtitle") or "").strip(),
+                           start=st, end=iso(e.get("endDate") or "") or st, date=H_.unescape(e.get("formattedDate") or "").replace("\u2014", "–"),
+                           url="https://www.schweitzer.com" + (e.get("targetUrl") or "/things-to-do/events"),
+                           img=("https://www.schweitzer.com" + e["mobileImageUrl"]) if e.get("mobileImageUrl") else None,
+                           tags=[t.get("displayName") for t in (e.get("types") or []) if t.get("displayName") and t.get("displayName") != "Featured"][:3]))
+    events.sort(key=lambda e: e["start"])
+    if not events: errors.append("Schweitzer events (none found)")
+except Exception: errors.append("Schweitzer events")
 # Lifts, trails, grooming and live observations: the feed schweitzer.com's own mountain report loads, using the public
 # key embedded in their page. Ryan approved using it on 2026-12-10. It may break if the resort changes its site.
 ZONE_RUNS = {
@@ -393,7 +421,7 @@ try:
 except Exception:
     past = None
 
-data = dict(past48=past, snowpack=snowpack, alert=alert_, score=score_, logs=logs_, snowmaps=snowmaps, resort=resort, cams=cams, generated=now.isoformat(), generated_label=now.strftime("%a %b %-d, %-I:%M %p PT"), report=report, zones=ZONES,
+data = dict(past48=past, snowpack=snowpack, alert=alert_, score=score_, logs=logs_, snowmaps=snowmaps, resort=resort, cams=cams, events=events, generated=now.isoformat(), generated_label=now.strftime("%a %b %-d, %-I:%M %p PT"), report=report, zones=ZONES,
             nws=nws_periods, alerts=alerts, afd_key=afd_key, afd_time=afd_time, avy=avy, errors=errors,
             grooming_link="https://www.schweitzer.com/mountain-info/mountain-report")
 json.dump(data, open(os.path.join(OUT, "latest.json"), "w"), default=str)

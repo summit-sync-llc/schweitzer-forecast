@@ -233,6 +233,15 @@ table th{color:#8b8b99}th,td{border-color:#1d1d27}
 details>summary{cursor:pointer}
 .map{background:#111}.liftcap{background:#000c}
 .fx i{background:#fff;opacity:.55}
+.evhead{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px}.evhead h3{margin:0}.evhead .note{grid-column:1/-1;grid-row:2}.evnav{display:flex;gap:6px}
+.evb{width:34px;height:34px;border-radius:50%;border:1px solid #2a2b36;background:#14151c;color:#e6e9f0;font-size:20px;line-height:1;cursor:pointer}.evb:hover{background:#1e2029}
+.evs{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 2px 6px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.ev{flex:0 0 min(72vw,250px);scroll-snap-align:start;background:#101118;border:1px solid #1d1d27;border-radius:14px;overflow:hidden;text-decoration:none;color:inherit;display:flex;flex-direction:column}
+.ev:hover{border-color:#3a3b4a}.ev .evim{height:120px;background:#1a1b24 center/cover no-repeat;position:relative}
+.ev .evdt{position:absolute;left:10px;top:10px;background:#000c;border-radius:10px;padding:4px 9px;text-align:center;font:800 22px/1 "Big Shoulders Display",sans-serif;color:#fff}.ev .evdt small{display:block;font:600 10px/1.3 Inter,sans-serif;letter-spacing:.6px;color:#c9b8ff;text-transform:uppercase}
+.ev .evbd{padding:10px 12px 12px;display:grid;gap:4px;background:none;border-radius:0}.ev b{font:700 19px/1.1 "Big Shoulders Display",sans-serif;color:#fff}.ev .evsub{font-size:13px;color:#aab3c2}.ev .evwhen{font-size:12px;color:#8d97a8}
+.ev .evtg{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}.ev .evtg span{font-size:10px;padding:2px 7px;border-radius:999px;background:#1c1d27;color:#b9c1cf}.ev .evsk{font-size:11px;font-weight:700;color:#e9d5ff}
+.evm{flex:0 0 auto;writing-mode:vertical-rl;transform:rotate(180deg);font:800 15px "Big Shoulders Display",sans-serif;letter-spacing:2px;color:#6b7383;align-self:center;scroll-snap-align:start}
 </style><link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="radar.css"></head><body>
 <section class="band hero"><div class="fx" id="fx" aria-hidden="true"></div><div class="wrap">
 <a class="sponsor" href="https://vexoapp.ai/?utm_source=ski-forecast&utm_medium=sponsor&utm_campaign=schweitzer" target="_blank" rel="sponsored noopener">
@@ -277,6 +286,10 @@ details>summary{cursor:pointer}
 <h3>Regional snow maps</h3><p class="note">Model-median snowfall across the Cascades, Inland Northwest and Panhandle, built from the same five-model data. Compare Schweitzer with the other mountains before you pick where to ski.</p>
 <div class="tabs" id="smtabs" role="tablist"></div><div class="tabs" id="smmodels" role="group" aria-label="Model"></div>
 <img id="smimg" class="smimg" alt="">
+</div></section>
+<section class="band" style="padding-top:0" id="ev-sec" hidden><div class="wrap card">
+<div class="evhead"><h3>Coming up at Schweitzer</h3><span class="note">Every event the resort has posted. Swipe for the whole season.</span><span class="evnav"><button type="button" class="evb" data-d="-1" aria-label="Earlier">‹</button><button type="button" class="evb" data-d="1" aria-label="Later">›</button></span></div>
+<div class="evs" id="evs"></div>
 </div></section>
 <section class="band" style="padding-top:0" id="lifts-sec"><div class="wrap card">
 <div class="lghead"><h3>Lifts and grooming</h3><span class="note" id="lgupd"></span></div>
@@ -1315,6 +1328,26 @@ function snowMaps() {
     mk('total', 'Median'); models.forEach(m => mk(m.id, m.label)); }
   const cur = M.find(m => m.id === smSel) || M[0]; $('smimg').src = cur.file + '?v=' + encodeURIComponent(D.generated); $('smimg').alt = 'Snowfall map: ' + cur.label;
 }
+// Upcoming events (Ryan 12/21): every event the resort posts, horizontally scrollable for the whole season.
+// Events inside the 5-day forecast get that day's Stoke score, so you know if Santa's skiing in pow or on boilerplate.
+function events() {
+  const E = (D.events || []).filter(e => (e.end || e.start) >= D.report[0].day), sec = $('ev-sec'); if (!E.length || !sec) return;
+  sec.hidden = false; const box = $('evs'); box.replaceChildren(); let lastM = null;
+  const MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  for (const e of E) {
+    const d = new Date(e.start + 'T12:00:00Z'), m = MON[d.getUTCMonth()];
+    if (m !== lastM) { box.append(el('span', 'evm', m)); lastM = m; }
+    const a = el('a', 'ev'); a.href = e.url; a.target = '_blank'; a.rel = 'noopener';
+    const im = el('div', 'evim'); if (e.img) im.style.backgroundImage = 'url("' + e.img + '")';
+    const dt = el('div', 'evdt'); dt.append(el('small', null, m), String(d.getUTCDate())); im.append(dt);
+    const bd = el('div', 'evbd'); bd.append(el('b', null, e.name)); if (e.sub) bd.append(el('span', 'evsub', e.sub)); bd.append(el('span', 'evwhen', e.date));
+    const di = D.report.findIndex(r => r.day >= e.start && r.day <= (e.end || e.start));
+    if (di >= 0) bd.append(el('span', 'evsk', (di === 0 ? 'Today' : D.report[di].label.split(' ')[0]) + ': Stoke ' + stokeScore(di).s + '/10'));
+    if (e.tags && e.tags.length) { const tg = el('div', 'evtg'); e.tags.forEach(t => tg.append(el('span', null, t))); bd.append(tg); }
+    a.append(im, bd); box.append(a);
+  }
+  document.querySelectorAll('.evb').forEach(b => b.onclick = () => box.scrollBy({left: +b.dataset.d * box.clientWidth * 0.85, behavior: 'smooth'}));
+}
 // 12/18 Ryan: "find where things would contradict and ensure that never happens again anywhere". One number per fact:
 // every place that states a day's score, snow, verdict or wind must match the single source (stokeScore/daySnow/sensors).
 // Returns a list of contradictions; the regression test fails on any, and the live page logs them to the console.
@@ -1349,7 +1382,7 @@ function consistency() {
   if (!CLOSED && D.resort && daySnow(0).rIn != null && !txt('now').includes(daySnow(0).rIn + '″')) bad.push('Right now panel is missing the measured ' + daySnow(0).rIn + '″');
   return bad;
 }
-buildBoard(); lede(); render(); grid5(); jump(false); stoke(); sick(); scorecard(); snowMaps(); avy(); nws(); cams(); liftsSec(); nowStrip(); says();
+buildBoard(); lede(); render(); grid5(); jump(false); stoke(); sick(); scorecard(); snowMaps(); avy(); nws(); cams(); liftsSec(); nowStrip(); says(); try { events(); } catch (e) { console.warn("events", e); }
 try { const _c = consistency(); if (_c.length) console.warn('Page contradictions:', _c); window.__contradictions = _c; } catch (e) { console.warn('consistency check failed', e); }
 setInterval(() => { const s = $('gscroll'), keep = s.scrollLeft; render(); grid5(); s.scrollLeft = keep; }, 5 * 60e3);
 }
