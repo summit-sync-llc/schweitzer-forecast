@@ -578,12 +578,28 @@ function softBank(i) {
   if (i <= 0) v = 0;
   else {
     const p = daySnow(i - 1), r = D.report[i - 1], BL = ['AM','Mid','PM'].map(k => r.blocks[k]).filter(Boolean);
-    const before = i - 1 === 0 ? (p.prior ? Math.max(0, p.prior.tot - (p.ob || 0)) : 0) : softBank(i - 1);
+    const before = i - 1 === 0 ? (p.prior ? todayBank() : 0) : softBank(i - 1);
     const warm = BL.length ? Math.max(...BL.map(b => b.tv)) : 0;
     const keep = p.melt ? 0 : warm <= 25 ? 0.75 : 0.55;
     v = p.melt && p.snow < 3 ? 0 : keep * (p.snow + before) + (p.melt ? p.snow * 0.5 : 0);
   }
   return (_sb[i] = v);
+}
+// Soft snow from before today still lying around this morning: the stakes' 24/48/72 h buckets, each a day older than the last.
+// The windows roll with the clock, so after noon each bucket is treated as one day younger (the morning's math holds all day).
+// Biggest recent stake total (48 or 72 h) for copy, so a storm aging out of the 48 h window doesn't vanish from the words.
+function recentTot() {
+  const d = daySnow(0); if (!d.prior) return null;
+  const S = D.resort && D.resort.snow ? (d.prior.where === 'summit' ? D.resort.snow.summit : D.resort.snow.village) || {} : {}, h72 = +S.Last72HoursIn;
+  return !EVE && h72 > d.prior.tot ? {tot: h72, span: 'last 3 days', h: 72} : {tot: d.prior.tot, span: 'last 48 h', h: 48};
+}
+function todayBank() {
+  const d = daySnow(0), S = D.resort && D.resort.snow ? (d.prior && d.prior.where === 'summit' ? D.resort.snow.summit : D.resort.snow.village) || {} : {};
+  const num = v => (v == null || v === '' || isNaN(+v)) ? null : +v, h24 = num(S.Last24HoursIn), h48 = num(S.Last48HoursIn), h72 = num(S.Last72HoursIn);
+  if (h48 == null) return d.prior ? Math.max(0, d.prior.tot - (d.ob || 0)) : 0;
+  const cold = (D.report[0].blocks.Mid || D.report[0].ov || {}).tv <= 25, k = cold ? 0.75 : 0.55, hr = +(String(D.resort.updated || '').slice(11, 13)) || 6, pm = 0.5 + Math.max(0, Math.min(0.75, (hr - 6) / 24));
+  const b1 = Math.max(0, (h24 || 0) - (d.ob || 0)), b2 = Math.max(0, h48 - (h24 || 0)), b3 = h72 != null ? Math.max(0, h72 - h48) : 0;
+  return b1 * Math.pow(k, 1 - pm) + b2 * Math.pow(k, 2 - pm) + b3 * Math.pow(k, 3 - pm);
 }
 function cornDay(i) {
   const r = D.report[i], BL = ['AM','Mid','PM'].map(k => r.blocks[k]).filter(Boolean);
@@ -606,14 +622,16 @@ function stokeScore0(i) {
   let carry = 0;
   // A thaw or rain early in the 48 h window doesn't matter once 3″+ of new snow has buried it.
   const buried = i === 0 && (ob >= 3 || (DS.prior && (DS.prior.v24 || 0) >= 3));
-  if (i === 0) carry = (P48 || DS.prior) && (buried || !P48 || !(P48.tvmax > 33 || P48.rv > 0.05)) ? 0.4 * (DS.prior ? Math.max(0, DS.prior.tot - (ob || 0)) : (P48.ss || 0)) : 0;  // 12/16: past48 can be missing; the stakes' 48 h still counts
+  // 12/23: today's carry is the same decaying soft-snow bank the later days use, built from the 24/48/72 h stakes. A raw 48 h
+  // total fell off a cliff mid-afternoon when Monday's 15″ rolled out of the window (6/10 at 6 AM, 3/10 at 3 PM, nothing changed).
+  if (i === 0) carry = (P48 || DS.prior) && (buried || !P48 || !(P48.tvmax > 33 || P48.rv > 0.05)) ? Math.min(5, 0.6 * (DS.prior ? todayBank() : (P48.ss || 0))) : 0;
   // 12/22 Ryan: score the skiing, not just the new snow. Recent snow stays soft in the trees and on shaded aspects for days
   // when it stays cold, so later days keep a decaying bank of it (75% survives a cold day, 55% a mild one, none after a melt).
-  else carry = DS.melt ? 0 : Math.min(4, 0.4 * softBank(i)) * (snow >= 6 ? 0.5 : 1);  // a thaw day turns old pow to mush or corn
+  else carry = DS.melt ? 0 : Math.min(5, 0.6 * softBank(i)) * (snow >= 6 ? 0.5 : 1);  // a thaw day turns old pow to mush or corn
   const eff = snow + carry;
   if (isToday && ob != null) why2.push(ob >= 1 ? ob + '″ new ' + (/stake/.test(DS.src) ? 'overnight' : 'today') + ' (' + DS.src + ')' : ob > 0 ? 'a dusting overnight (' + DS.src + ')' : 'no new snow overnight (' + DS.src + ')');
   else if (snow >= 0.3) why2.push(sn(snow) + ' new' + (DS.nws && DS.nws.full && DS.nws.hi > 0 ? ' (NWS + models)' : ''));
-  if (isToday && DS.prior && DS.prior.tot >= 1) why2.push((DS.prior.v24 != null && DS.prior.where === 'village' ? DS.prior.v24 + '″ last 24 h, ' : '') + DS.prior.tot + '″ last 48 h at the ' + DS.prior.where + (carry >= 1 ? ', still soft' : ''));
+  if (isToday && DS.prior && DS.prior.tot >= 1) why2.push((DS.prior.v24 != null && DS.prior.where === 'village' ? DS.prior.v24 + '″ last 24 h, ' : '') + DS.prior.tot + '″ last 48 h' + (recentTot().h === 72 ? ', ' + recentTot().tot + '″ in 72 h' : '') + ' at the ' + DS.prior.where + (carry >= 1 ? ', still soft' : ''));
   else if (carry >= 1) why2.push('recent snow still soft (cold, no thaw since)');
   // Surface: a thaw or rain with less than 3 inches on top since then skis like boilerplate.
   const thaw48 = !!P48 && (P48.tvmax > 33 || P48.rv > 0.05);
@@ -646,7 +664,8 @@ function stokeScore0(i) {
     if (isToday && rp && rp.named.length) { s += 0.5; why2.push('fresh terrain just opened'); }
     if (i === 1 && rp && rp.openTmrw) { s += 0.5; why2.push(rp.opensTmrw.length ? rp.opensTmrw.join(', ') + ' opens' : 'more terrain opening'); }
     if (isToday && rp && rp.buff) s += 0.25;
-    if (isToday && OR.length && !TR.groomed && eff < 2) { s -= 0.5; why2.push('nothing groomed'); }
+    // The feed clears grooming in the afternoon for tonight's plan, so an empty list after noon means nothing.
+    if (isToday && OR.length && !TR.groomed && eff < 2 && (+(String(D.resort.updated || '').slice(11, 13)) || 0) < 12) { s -= 0.5; why2.push('nothing groomed'); }
     if (isToday && TR.holds.length) { s -= 0.5; why2.push(TR.holds.join(', ') + ' on hold'); }
   }
   if (corn) { s += 2; why2.push('corn cycle (refreezes overnight, softens by late morning)'); }
@@ -808,7 +827,7 @@ function daySum(i) {
     if (i === 0 && !CLOSED && DS.ob > 0 && DS.snow - DS.ob >= 0.3) out.push(DS.ob + '″ new so far' + (DS.src ? ' (' + DS.src + ')' : '') + ', plus about ' + sn(DS.snow - DS.ob) + ' more on the way today (' + sn(DS.snow) + ' total).');
     else if (DS.snow >= 0.3) out.push(sn(DS.snow) + ' of new snow' + (N && N.full && N.hi > 0 ? ' (NWS calls ' + N.txt + ', models ' + sn(DS.model) + ')' : '') + (DS.tonight > 0 ? ', and ' + DS.tonight + '″ is already on the stake' : '') + '.');
     else { const pv = i > 0 ? daySnow(i - 1) : null, pn = i > 0 ? (i === 1 && !CLOSED ? 'today' : D.report[i - 1].label.split(' ')[0]) : null;
-      const soft = !carry ? null : i === 0 && DS.prior && DS.prior.tot >= 1 ? 'the ' + DS.prior.tot + '″ from the last 48 h is' : 'the last few days\' snow is';
+      const soft = !carry ? null : i === 0 && DS.prior && recentTot().tot >= 1 ? 'the ' + recentTot().tot + '″ from the ' + recentTot().span + ' is' : 'the last few days\' snow is';
       out.push(soft ? 'No new snow, but ' + soft + ' still soft' + (i > 0 ? ' in the trees and the shady stuff.' : '.') : 'No new snow. Corduroy and whatever the cats left you.'); }
     if (i === 1 && rp && rp.openTmrw) out.push((rp.opensTmrw.length ? rp.opensTmrw.join(' and ') + (rp.opensTmrw.length > 1 ? ' open' : ' opens') : 'More terrain opens') + ', so there\'s fresh real estate to burn.');
     if (i === 0 && rp && rp.named.length) out.push('Just opened: ' + rp.named.slice(0, 4).join(', ') + '.');
@@ -1108,7 +1127,7 @@ function skier(x) {
   const lowOnly = hosed && !night, S = q => lowOnly ? (q.b.sv || 0) : (q.b.ss || 0), place = lowOnly ? " on what's open" : ' up top';
   const recent = back(3).reduce((a, q) => a + S(q), 0), now = S(x), tot = now + recent;
   // 3″+ measured today buries whatever thaw or rain the models had earlier: no crust/boilerplate talk through tomorrow.
-  const _d0 = D.resort ? daySnow(0) : null, buriedNow = !!_d0 && x.gday >= 0 && x.gday <= 1 && ((_d0.ob || 0) >= 3 || (!EVE && x.gday === 0 && _d0.prior && (_d0.prior.v24 || 0) >= 3) || (_d0.prior && (_d0.prior.tot || 0) >= 6));  // 12/19 Ryan: 10″ in 48 h = stashes for locals, never 'fat skis away'
+  const _d0 = D.resort ? daySnow(0) : null, buriedNow = !!_d0 && x.gday >= 0 && x.gday <= 1 && ((_d0.ob || 0) >= 3 || (!EVE && x.gday === 0 && _d0.prior && (_d0.prior.v24 || 0) >= 3) || (_d0.prior && ((_d0.prior.tot || 0) >= 6 || (!EVE && todayBank() >= 5))));  // 12/23: a storm aging out of the 48 h window is still there if it stayed cold  // 12/19 Ryan: 10″ in 48 h = stashes for locals, never 'fat skis away'
   const P48 = D.past48, crust = !buriedNow && (back(8).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) || (i < 6 && !!P48 && (P48.tvmax > 33 || P48.rv > 0.05) && back(8).reduce((a, q) => a + (q.b.ss || 0), 0) < 3)) && b.tv < 32;
   const windy = back(3).concat([x]).some(q => q.b.g >= 25);
   const T = lowOnly ? b.tv : b.ts, rainV = b.rv >= 0.02 && b.sv < 0.05, rainB = b.rb >= 0.02 && b.sb < 0.05;
@@ -1124,7 +1143,7 @@ function skier(x) {
   } else if (crust) {
     feel = vary(b.tv < 28 ? 'ice' : 'crustsoft', x);
   } else if (buriedNow && (x.gday === 1 || (_d0.ob || 0) < 3)) {
-    feel = vary('leftover', x, sn(Math.max(_d0.ob || 0, _d0.prior ? _d0.prior.tot || 0 : 0)));
+    feel = vary('leftover', x, sn(Math.max(_d0.ob || 0, _d0.prior ? recentTot().tot || 0 : 0)));
   } else if (windy && T <= 26 && !hosed) {
     feel = vary('wind', x);
   } else feel = vary(T <= 26 ? 'groom' : 'firm', x);

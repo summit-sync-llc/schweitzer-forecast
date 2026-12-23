@@ -102,6 +102,12 @@ for i in (1, 2, 3, 4):
     r["ov"].update(tv=24, ts=20, rv=0, ss=0, sv=0, cc=10)
 o = probe(d, "2026-12-22T15:40:00Z")
 check("12/22: spring corn days score >= 6", min(o["s"][3:]) >= 6, str(o["s"]))  # Thu keeps NWS snow in this fixture
+# 12/23 3 PM: Monday's 15″ rolled out of the 48 h stake window and today crashed 6 -> 3 with nothing changed (still 13-16°F,
+# resort: "the cold temps have kept all of the fresh snow soft"). Today's carry now decays by day like later days, and the
+# afternoon feed's empty grooming list no longer costs a point.
+am = probe(fx("2026-12-23-630am.json"), "2026-12-23T14:40:00Z"); pm = probe(fx("2026-12-23-3pm.json"), "2026-12-23T23:25:00Z")
+check("12/23: today holds from 6 AM to 3 PM", pm["s"][0] >= 5 and abs(pm["s"][0] - am["s"][0]) <= 1, str(am["s"]) + " / " + str(pm["s"]) + " " + pm["why"][0])
+check("12/23 pm: no 'nothing groomed' from the afternoon feed", "nothing groomed" not in pm["why"][0], pm["why"][0])
 # 12/18 Ryan: nothing on the page may contradict itself. Run the consistency audit on every fixture at several times of day.
 import glob
 for f in sorted(glob.glob(os.path.join(HERE, "fixtures", "*.json"))):
