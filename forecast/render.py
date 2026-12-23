@@ -590,7 +590,13 @@ function cornDay(i) {
   if (!BL.length || !r.ov) return false;
   const hi = Math.max(...BL.map(b => Math.max(b.tv, b.ts))), lo = Math.min(r.ov.tv, r.ov.ts);
   const wet = BL.some(b => b.rv >= 0.03), cc = BL.map(b => b.cc).filter(v => v != null).sort((a, b) => a - b)[Math.floor(BL.length / 2)];
-  return !wet && daySnow(i).snow < 1 && lo <= 30 && hi >= 36 && hi <= 55 && cc != null && cc < 60;
+  return !wet && daySnow(i).snow < 1 && lo <= 28 && hi >= 36 && hi <= 55 && cc != null && cc < 60;
+}
+// Spring slush: warm day after a night that never really froze. Sloppy but fun, not boilerplate.
+function slushDay(i) {
+  const r = D.report[i], BL = ['AM','Mid','PM'].map(k => r.blocks[k]).filter(Boolean);
+  if (!BL.length || !r.ov || BL.some(b => b.rv >= 0.03) || daySnow(i).snow >= 1) return false;
+  return Math.min(r.ov.tv, r.ov.ts) > 28 && Math.max(...BL.map(b => b.tv)) >= 40;
 }
 function stokeScore0(i) {
   const r = D.report[i], isToday = i === 0 && !!D.resort, TR = D.resort ? terrain() : null, OR = isToday ? TR.OR : null, L = TR ? TR.L : null;
@@ -613,15 +619,17 @@ function stokeScore0(i) {
   const thaw48 = !!P48 && (P48.tvmax > 33 || P48.rv > 0.05);
   const prevMelt = i === 0 ? thaw48 && !buried : daySnow(i - 1).melt || (i === 1 && thaw48 && daySnow(0).snow < 3);
   // Spring: a hard overnight refreeze, then sun and 36-55°F by day = corn. That's great skiing, not boilerplate.
-  const corn = cornDay(i);
-  const firmRisk = !corn && (prevMelt || (isToday && TR && TR.rep && TR.rep.firm)) && eff < 3;
+  const corn = cornDay(i), slush = !corn && slushDay(i);
+  const firmRisk = !corn && !slush && (prevMelt || (isToday && TR && TR.rep && TR.rep.firm)) && eff < 3;
   const rain = ['AM','Mid','PM'].some(k => r.blocks[k] && r.blocks[k].rv >= 0.03 && r.blocks[k].sv < 0.05);
   let gust = Math.max(...BL.map(b => b.g || 0));
   if (isToday) { const og = ((D.resort.obs || {}).summit || {}).WindGustsMph; if (og != null && L.up.length) gust = Math.max(gust, +og); }
   const holdRep = isToday && TR && TR.rep && /wind.?hold/i.test(TR.rep.txt.split(/Mountain Deals:|As a friendly reminder/i)[0]) && !/no wind.?hold/i.test(TR.rep.txt);
   const cold = BL.reduce((a, b) => a + b.ts, 0) / BL.length <= 24;
   // Baseline 3 = an ordinary packed day with lifts spinning. Snow adds, rain and wind subtract.
-  let s = 3 + Math.min(eff, 14) * 0.5 + (snow >= 3 && cold ? 1 : 0) - (rain ? 2.5 : 0) - (gust >= WH || holdRep ? 1.5 : 0);
+  const wetSnow = snow >= 2 && ['AM','Mid','PM'].map(k => r.blocks[k]).filter(Boolean).every(b => b.tv >= 31);
+  let s = 3 + Math.min(eff, 14) * (wetSnow ? 0.4 : 0.5) + (snow >= 3 && cold ? 1 : 0) - (rain ? 2.5 : 0) - (gust >= WH || holdRep ? 1.5 : 0);
+  if (wetSnow && !rain) why2.push('heavy, wet snow');
   if (rain) why2.push('rain'); if (gust >= WH) why2.push('gusts ' + f0(gust) + ' mph'); else if (holdRep) why2.push('resort reports wind holds');
   let cap = 10, why = '';
   if (r.verdict === 'Skip' && eff < 3) cap = 3;
@@ -642,6 +650,11 @@ function stokeScore0(i) {
     if (isToday && TR.holds.length) { s -= 0.5; why2.push(TR.holds.join(', ') + ' on hold'); }
   }
   if (corn) { s += 2; why2.push('corn cycle (refreezes overnight, softens by late morning)'); }
+  else if (slush) { s += 0.5; why2.push('spring slush (no real refreeze)'); }
+  // 12/22 pressure test: wind and brutal cold were weightless unless they closed chairs.
+  if (!(gust >= WH || holdRep) && gust >= 35 && snow < 2) { s -= 0.5; why2.push('windy (gusts ' + f0(gust) + ' mph), scoured and cold on the chairs'); }
+  const vHi = BL.length ? Math.max(...['AM','Mid','PM'].map(k => r.blocks[k]).filter(Boolean).map(b => b.tv)) : 20;
+  if (vHi <= 5) { s -= 1; why2.push('brutal cold (high ' + f0(vHi) + '°F at the village)'); }
   if (firmRisk) { s -= 1.5; why2.push(isToday ? (prevMelt ? 'boilerplate (thaw or rain, nothing new on top)' : 'resort calls it firm') : 'firm from the melt'); }
   else if (isToday && ob != null && ob < 0.3 && eff < 1) s -= 0.5;
   // Crowds: today trusts the resort's parking lots; other days go by the calendar.
