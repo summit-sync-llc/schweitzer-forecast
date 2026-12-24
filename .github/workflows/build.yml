@@ -23,7 +23,7 @@ jobs:
       - run: pip install -r requirements.txt
       # Regional snow maps are heavy on Open-Meteo, and the models only update ~4x a day: rebuild them every 6 hours.
       - id: bucket
-        run: echo "key=maps-$(date -u +%Y%m%d)-$(( $(date -u +%H) / 6 ))" >> "$GITHUB_OUTPUT"
+        run: echo "key=maps-$(date -u +%Y%m%d)-$(( 10#$(date -u +%H) / 6 ))" >> "$GITHUB_OUTPUT"
       - id: maps
         uses: actions/cache/restore@v4
         with:
