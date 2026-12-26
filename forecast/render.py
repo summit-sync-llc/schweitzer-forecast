@@ -410,9 +410,18 @@ function offDay(iso) {
   return dw === 0 || dw === 6 || (m === 12 && (dd === 24 || dd === 25 || dd === 31)) || (m === 1 && dd === 1) || (m === 1 && dd === nth(1, 1, 3)) || (m === 2 && dd === nth(2, 1, 3)) || (m === 11 && dd === nth(11, 4, 4)) || (m === 5 && dw === 1 && dd > 24) || (m === 7 && dd === 4) || (m === 9 && dd === nth(9, 1, 1));
 }
 function wk(P, iso) { if (!offDay(iso)) return P; const f = P.filter(l => !WORKRX.test(typeof l === 'function' ? l.toString() : l)); return f.length ? f : P; }
+// 12/26 Ryan: no two days on the page get the same line. Each pick skips lines already given to another day, and sticks once made.
+const _uq = {};
+function uniq(tag, P, start, i) {
+  const M = _uq[tag] || (_uq[tag] = {});
+  if (M[i] && P.includes(M[i])) return M[i];
+  const used = new Set(Object.entries(M).filter(([j]) => +j !== i).map(([, v]) => v));
+  for (let n = 0; n < P.length; n++) { const c = P[(start + n) % P.length]; if (!used.has(c)) return (M[i] = c); }
+  return (M[i] = P[start % P.length]);
+}
 function sayIt(k, i) {
   const P = wk(SAY[k], (D.report[i] || {}).day), d0 = new Date(D.report[0].day + 'T12:00:00'), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 864e5);
-  return P[(doy * 3 + i) % P.length];
+  return uniq('say', P, doy * 3 + i, i);
 }
 // Bail-out spots for shit days (names from schweitzer.com's restaurant list). The Yurt (Rowdy Grouse) and Sky House
 // sit up the hill, so today they only show when an upper lift is actually running.
@@ -852,7 +861,10 @@ function daySum(i) {
     else if (DS.snow >= 0.3) out.push(sn(DS.snow) + ' of new snow' + (N && N.full && N.hi > 0 ? ' (NWS calls ' + N.txt + ', models ' + sn(DS.model) + ')' : '') + (DS.tonight > 0 ? ', and ' + DS.tonight + '″ is already on the stake' : '') + '.');
     else { const pv = i > 0 ? daySnow(i - 1) : null, pn = i > 0 ? (i === 1 && !CLOSED ? 'today' : D.report[i - 1].label.split(' ')[0]) : null;
       const soft = !carry ? null : i === 0 && DS.prior && recentTot().tot >= 1 ? 'the ' + recentTot().tot + '″ from the ' + recentTot().span + ' is' : 'the last few days\' snow is';
-      out.push(soft ? 'No new snow, but ' + soft + ' still soft' + (i > 0 ? ' in the trees and the shady stuff.' : '.') : 'No new snow. Corduroy and whatever the cats left you.'); }
+      // 12/26 Ryan: back-to-back days can't read the same. Later days rotate wording, and the leftovers thin out as they age.
+      const cv = k.snow - DS.snow, SOFT = cv >= 2.5 ? ["No new snow, but the last few days' snow is still soft in the trees and the shady stuff.", "Nothing new, but the stashes in the trees are still holding.", "No refill, but the shady aspects are still hanging onto the goods.", "Dry day. The leftovers in the trees and on the north-facing stuff are still cold and soft."]
+        : ["No new snow and the leftovers are getting thin. Poke into the trees for the last soft pockets.", "Nothing new. It's mostly tracked out now, but the trees still hide a few soft pockets.", "Dry, and the old snow's getting picked over. Hunt the shady edges for what's left."];
+      out.push(soft ? (i === 0 ? 'No new snow, but ' + soft + ' still soft.' : uniq('soft', SOFT, i, i)) : uniq('cord', ['No new snow. Corduroy and whatever the cats left you.', 'Nothing falling. Fresh cord early, then whatever the crowd leaves.', 'Dry day. Groomers first thing, before they get scraped.'], i, i)); }
     if (i === 1 && rp && rp.openTmrw) out.push((rp.opensTmrw.length ? rp.opensTmrw.join(' and ') + (rp.opensTmrw.length > 1 ? ' open' : ' opens') : 'More terrain opens') + ', so there\'s fresh real estate to burn.');
     if (i === 0 && rp && rp.named.length) out.push('Just opened: ' + rp.named.slice(0, 4).join(', ') + '.');
   }
@@ -864,10 +876,10 @@ function daySum(i) {
   if (flag('rain')) out.push('And it\'s raining. On a ski hill. Cool cool cool.');
   if (!recap && !(i === 0 && LATE)) { const tips = vdict(i) !== r.verdict ? r.tips.filter(t => !/^Firm day/.test(t)) : r.tips, t0 = tips.find(t => !/^Flat light|^No zone/.test(t)); const pf = t0 ? planFix(i, r, t0.split(/ Running:/)[0]) : null; if (pf) out.push('Plan: ' + pf); }
   // 12/26 Ryan: cold days get a "bundle up, don't be a puss" line (never a lower score). Number = coldest summit wind chill in the grid.
-  if (!recap) { const c = coldChill(i); if (c != null) { const P = c <= -10 ? COLD.brutal.concat(COLD.cold) : COLD.cold, d0c = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5); out.push(P[(d0c + i) % P.length].split('{c}').join(f0(c))); } }
+  if (!recap) { const c = coldChill(i); if (c != null) { const P = c <= -10 ? COLD.brutal.concat(COLD.cold) : COLD.cold, d0c = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5); out.push(uniq('cold', P, d0c + i, i).split('{c}').join(f0(c))); } }
   if (i === 0 && (recap || LATE) && k.s >= 6) { out.push(fomo(i)); return out.join(' '); }
   const Q = wk(SUMQ[k.s <= 3 ? 'low' : k.s <= 5 ? 'mid' : k.s <= 7 ? 'good' : 'high'], r.day), d0 = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5);
-  out.push(Q[(d0 + i) % Q.length]);
+  out.push(uniq('sumq', Q, d0 + i, i));
   return out.join(' ');
 }
 function lede() {

@@ -8,7 +8,7 @@ CHROME = shutil.which("google-chrome") or shutil.which("chromium") or shutil.whi
 PROBE = """
 try{const o={};o.s=[0,1,2,3,4].map(i=>stokeScore(i).s);o.why=[0,1,2].map(i=>stokeScore(i).why2.join(' | '));
 o.sum=[0,1,2,3,4].map(i=>daySum(i));o.tips=[0,1,2,3,4].map(i=>D.report[i].tips.map(t=>planFix(i,D.report[i],t)).filter(Boolean).join(' '));
-o.lede=document.getElementById('lede').innerText;o.now=document.getElementById('now').innerText;o.grid=[0,1,2].map(g=>TL.filter(q=>q.gday===g).map(skier).join(' '));o.bad=consistency();o.znote=(()=>{const out=[];document.querySelectorAll('g.badge').forEach(g=>{g.dispatchEvent(new MouseEvent('click'));out.push(document.getElementById('zrep').innerText)});return out.join(' || ')})();o.err=null;document.body.setAttribute('data-t',JSON.stringify(o));}
+o.sl=[0,1,2,3,4].map(i=>stokeScore(i).line);o.lede=document.getElementById('lede').innerText;o.now=document.getElementById('now').innerText;o.grid=[0,1,2].map(g=>TL.filter(q=>q.gday===g).map(skier).join(' '));o.bad=consistency();o.znote=(()=>{const out=[];document.querySelectorAll('g.badge').forEach(g=>{g.dispatchEvent(new MouseEvent('click'));out.push(document.getElementById('zrep').innerText)});return out.join(' || ')})();o.err=null;document.body.setAttribute('data-t',JSON.stringify(o));}
 catch(e){document.body.setAttribute('data-t',JSON.stringify({err:String(e.stack)}))}
 """
 def probe(d, when):
@@ -119,7 +119,7 @@ check("12/26: Stella and the T-Bar count as just opened", "fresh terrain just op
 OFFPROBE = """
 try{const bad=[],D0=JSON.parse(JSON.stringify(D.report.map(r=>r.day)));
 for(let w=0;w<40;w++){D.report.forEach((r,i)=>{const d=new Date(D0[i]+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+7*w);r.day=d.toISOString().slice(0,10)});
- for(const x in _ds)delete _ds[x];for(const x in _sb)delete _sb[x];
+ for(const x in _ds)delete _ds[x];for(const x in _sb)delete _sb[x];for(const x in _uq)delete _uq[x];
  D.report.forEach((r,i)=>{if(!offDay(r.day))return;const t=[daySum(i),stokeScore(i).line].concat(i<=2?TL.filter(q=>q.gday===i).map(skier):[]).join(' ');const m=WORKRX.exec(t);if(m)bad.push(r.day+': '+m[0]+' :: '+t.slice(Math.max(0,m.index-60),m.index+40))});
  if(offDay(D.report[1].day)){sick();const t=document.getElementById('sick').innerText;const m=WORKRX.exec(t);if(m)bad.push('verdict '+D.report[1].day+': '+m[0])}}
 document.body.setAttribute('data-t',JSON.stringify({bad:bad.slice(0,8),n:bad.length}))}catch(e){document.body.setAttribute('data-t',JSON.stringify({err:String(e.stack)}))}
@@ -129,6 +129,16 @@ for n, w in (("2026-12-26-630am.json", "2026-12-26T14:40:00Z"), ("2026-12-19-6am
     o = probe(fx(n), w)
     check("off days carry no work jokes (" + n + ")", not o.get("err") and o.get("n", 1) == 0, str(o.get("err") or o.get("bad")))
 PROBE = _P
+# 12/26 Ryan: Monday and Tuesday both 5/10 "saying the same thing". No sentence repeats across days (plan lines aside).
+import re as _re
+for n, w in (("2026-12-26-630am.json", "2026-12-26T19:15:00Z"), ("2026-12-23-3pm.json", "2026-12-23T23:25:00Z"), ("2026-12-22-630am.json", "2026-12-22T15:40:00Z"), ("2026-12-19-6am.json", "2026-12-19T14:40:00Z")):
+    o = probe(fx(n), w); seen = {}; dup = []
+    for i in range(5):
+        for t in _re.split(r"(?<=[.!?])\s+", o["sum"][i] + " " + o["sl"][i]):
+            if len(t) < 20 or _re.search(r"Plan:|Head for|first chair|/10", t): continue
+            if t in seen and seen[t] != i: dup.append(t)
+            seen.setdefault(t, i)
+    check("no repeated day text (" + n + ")", not dup, "; ".join(sorted(set(dup))))
 # 12/18 Ryan: nothing on the page may contradict itself. Run the consistency audit on every fixture at several times of day.
 import glob
 for f in sorted(glob.glob(os.path.join(HERE, "fixtures", "*.json"))):
