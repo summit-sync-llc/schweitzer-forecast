@@ -751,6 +751,19 @@ function stoke() {
       i.style.animationDuration = (mode === 'rain' ? 0.7 + Math.random() * 0.5 : 6 + Math.random() * 6) + 's'; i.style.animationDelay = (-Math.random() * 10) + 's'; fx.append(i); } }
 }
 function wchill(T, V) { return T > 50 || V < 3 ? T : 35.74 + 0.6215 * T - 35.75 * Math.pow(V, 0.16) + 0.4275 * T * Math.pow(V, 0.16); }
+const COLD = {
+  cold: ["Wind chill hits {c}° up top. Bundle up and don't be a puss.", "{c}° wind chill on the chair. Neck gaiter, hand warmers, harden the fuck up.",
+    "Feels like {c}° up top. Layers on, big-kid pants on.", "{c}° with the wind. Toe warmers aren't for wimps, they're for people who like their toes.",
+    "Cold as a witch's tit up top ({c}° wind chill). Bundle up, buttercup.", "{c}° wind chill. Goggles on, gaiter up, quit your whining.",
+    "It's {c}° with the wind up top. Dress like you mean it and stop bitching.", "{c}° wind chill. Cold builds character. You could use some."],
+  brutal: ["Frostbite weather: {c}° wind chill up top. Cover every inch of skin and send it anyway.", "{c}° wind chill. Duct tape your face if you have to. Quitting is for Applebee's.",
+    "{c}° with the wind. Your nose will turn white before you notice. Check your buddy's face on the chair."],
+};
+// Coldest summit wind chill across the day's blocks, when it's 5°F or colder (falls back to air temp on older data).
+function coldChill(i) {
+  const r = D.report[i], BL = ['AM','Mid','PM'].map(k => r.blocks[k]).filter(Boolean); if (!BL.length) return null;
+  const c = Math.min(...BL.map(b => b.wcs != null ? b.wcs : b.ts)); return Math.round(c) <= 5 ? c : null;
+}
 function rot(P) { const d = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5); return P[d % P.length]; }
 function sick() {
   const A = D.alert, box = $('sick'); box.replaceChildren(); if (!A) { box.hidden = true; return; }
@@ -850,6 +863,8 @@ function daySum(i) {
   if (!recap && (flag('boilerplate') || flag('resort calls it firm'))) out.push('It\'s firm. Sharpen your edges or sharpen your excuses.');
   if (flag('rain')) out.push('And it\'s raining. On a ski hill. Cool cool cool.');
   if (!recap && !(i === 0 && LATE)) { const tips = vdict(i) !== r.verdict ? r.tips.filter(t => !/^Firm day/.test(t)) : r.tips, t0 = tips.find(t => !/^Flat light|^No zone/.test(t)); const pf = t0 ? planFix(i, r, t0.split(/ Running:/)[0]) : null; if (pf) out.push('Plan: ' + pf); }
+  // 12/26 Ryan: cold days get a "bundle up, don't be a puss" line (never a lower score). Number = coldest summit wind chill in the grid.
+  if (!recap) { const c = coldChill(i); if (c != null) { const P = c <= -10 ? COLD.brutal.concat(COLD.cold) : COLD.cold, d0c = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5); out.push(P[(d0c + i) % P.length].split('{c}').join(f0(c))); } }
   if (i === 0 && (recap || LATE) && k.s >= 6) { out.push(fomo(i)); return out.join(' '); }
   const Q = wk(SUMQ[k.s <= 3 ? 'low' : k.s <= 5 ? 'mid' : k.s <= 7 ? 'good' : 'high'], r.day), d0 = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5);
   out.push(Q[(d0 + i) % Q.length]);
