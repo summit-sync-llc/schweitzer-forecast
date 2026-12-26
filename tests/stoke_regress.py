@@ -114,6 +114,21 @@ check("12/25: overnight is 4, not the 24 h total of 9", "4″ new" in o["why"][0
 # 12/26: "Stella is spinning. The T-Bar is turning, the Outback is OPEN!" on a Saturday report was missed as new terrain.
 o = probe(fx("2026-12-26-630am.json"), "2026-12-26T14:40:00Z")
 check("12/26: Stella and the T-Bar count as just opened", "fresh terrain just opened" in o["why"][0], o["why"][0])
+# 12/26 Ryan: "PTO today" on a Saturday. Work jokes only on workdays. Shift the week by whole weeks to cycle every rotating
+# pool and check every off-day line the page writes (summary, grid, lede, Stoke line, verdict).
+OFFPROBE = """
+try{const bad=[],D0=JSON.parse(JSON.stringify(D.report.map(r=>r.day)));
+for(let w=0;w<40;w++){D.report.forEach((r,i)=>{const d=new Date(D0[i]+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+7*w);r.day=d.toISOString().slice(0,10)});
+ for(const x in _ds)delete _ds[x];for(const x in _sb)delete _sb[x];
+ D.report.forEach((r,i)=>{if(!offDay(r.day))return;const t=[daySum(i),stokeScore(i).line].concat(i<=2?TL.filter(q=>q.gday===i).map(skier):[]).join(' ');const m=WORKRX.exec(t);if(m)bad.push(r.day+': '+m[0]+' :: '+t.slice(Math.max(0,m.index-60),m.index+40))});
+ if(offDay(D.report[1].day)){sick();const t=document.getElementById('sick').innerText;const m=WORKRX.exec(t);if(m)bad.push('verdict '+D.report[1].day+': '+m[0])}}
+document.body.setAttribute('data-t',JSON.stringify({bad:bad.slice(0,8),n:bad.length}))}catch(e){document.body.setAttribute('data-t',JSON.stringify({err:String(e.stack)}))}
+"""
+_P = PROBE; PROBE = OFFPROBE
+for n, w in (("2026-12-26-630am.json", "2026-12-26T14:40:00Z"), ("2026-12-19-6am.json", "2026-12-19T14:40:00Z"), ("2026-12-25-630am.json", "2026-12-25T23:40:00Z")):
+    o = probe(fx(n), w)
+    check("off days carry no work jokes (" + n + ")", not o.get("err") and o.get("n", 1) == 0, str(o.get("err") or o.get("bad")))
+PROBE = _P
 # 12/18 Ryan: nothing on the page may contradict itself. Run the consistency audit on every fixture at several times of day.
 import glob
 for f in sorted(glob.glob(os.path.join(HERE, "fixtures", "*.json"))):

@@ -402,8 +402,16 @@ SAY.laps.push("A solid 'eh, why not.' Your desk chair won't notice you left.", "
 SAY.good.push("Grab your shit and go. The Jerrys are already in the lot.", "It's good. Tell your boss the Wi-Fi died.", "Sharpen your edges and your excuses.", "Real snow, real turns, real reason to lie to your boss.");
 SAY.sick.push("Somebody's grandma is about to die. Again. Tragic.", "Your PTO balance just got a hard-on.", "Text your boss from the lift line. Bold move. Respect.");
 SAY.epic.push("Clear your schedule, your marriage, and your conscience.", "Face shots so deep you'll need a snorkel and a cigarette after.", "You'll be telling this story at Pucci's until you die.");
+// 12/26 Ryan: lines about PTO, bosses and desks only make sense on a workday. Weekends and holidays drop them.
+const WORKRX = /\b(PTO|sick day|sick voice|call(ed|ing)? in sick|phone in a sick|fake (the plague|cough)|boss|cowork\w*|desk|meeting|vacation day|HR\b|emails?|spreadsheets?|out of office|clock in|office|paycheck|grandma died|Monday-morning|sniffle|dentist|stuck behind a semi|tell work|at work|beats work|go to work|worked today|work you)/i;
+function offDay(iso) {
+  if (!iso) return false; const d = new Date(iso + 'T12:00:00Z'), dw = d.getUTCDay(), m = d.getUTCMonth() + 1, dd = d.getUTCDate();
+  const nth = (mon, wd, n) => { let c = 0; for (let k = 1; k <= 31; k++) { const x = new Date(Date.UTC(d.getUTCFullYear(), mon - 1, k)); if (x.getUTCMonth() !== mon - 1) break; if (x.getUTCDay() === wd && ++c === n) return k; } return -1; };
+  return dw === 0 || dw === 6 || (m === 12 && (dd === 24 || dd === 25 || dd === 31)) || (m === 1 && dd === 1) || (m === 1 && dd === nth(1, 1, 3)) || (m === 2 && dd === nth(2, 1, 3)) || (m === 11 && dd === nth(11, 4, 4)) || (m === 5 && dw === 1 && dd > 24) || (m === 7 && dd === 4) || (m === 9 && dd === nth(9, 1, 1));
+}
+function wk(P, iso) { if (!offDay(iso)) return P; const f = P.filter(l => !WORKRX.test(typeof l === 'function' ? l.toString() : l)); return f.length ? f : P; }
 function sayIt(k, i) {
-  const P = SAY[k], d0 = new Date(D.report[0].day + 'T12:00:00'), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 864e5);
+  const P = wk(SAY[k], (D.report[i] || {}).day), d0 = new Date(D.report[0].day + 'T12:00:00'), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 864e5);
   return P[(doy * 3 + i) % P.length];
 }
 // Bail-out spots for shit days (names from schweitzer.com's restaurant list). The Yurt (Rowdy Grouse) and Sky House
@@ -729,7 +737,7 @@ function dayStory(i) {
 }
 function stoke() {
   const r = D.report[sel], k = stokeScore(sel), s = k.s, line = k.line, snow = k.snow;
-  $('skn').textContent = s; $('skline').textContent = sel === 0 && LATE && !CLOSED && s >= 6 ? FOMO.miss[(Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5) + 2) % FOMO.miss.length] : line; $('skbar').style.width = (s * 10) + '%';
+  $('skn').textContent = s; $('skline').textContent = sel === 0 && LATE && !CLOSED && s >= 6 ? wk(FOMO.miss, D.report[0].day)[(Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5) + 2) % wk(FOMO.miss, D.report[0].day).length] : line; $('skbar').style.width = (s * 10) + '%';
   const st = $('stoke'); st.style.setProperty('--c', GC(s)); st.classList.toggle('epic', s >= 8);
   $('skday').textContent = 'Stoke meter · ' + (sel === 0 ? (CLOSED ? 'today, the recap' : 'today') : sel === 1 && EVE ? 'tomorrow, ' + r.label.split(' ')[0] : r.label.split(' ')[0]) + (sel > 0 && D.resort ? ' (open and scheduled terrain plus room to grow)' : '');
   $('skwhy').textContent = (k.why2 && k.why2.length ? 'Why: ' + k.why2.join(' · ') : '') + (k.held != null ? ' · Holding at ' + k.s + ': the latest feed says ' + k.held + ' but nothing actually got worse' : '');
@@ -750,7 +758,7 @@ function sick() {
   // 12/18 Ryan: the verdict must agree with the page. It uses the same snow number as tomorrow's tile (models + NWS) and the
   // same Stoke score, never the raw model median alone.
   const N = nwsSnow(1), t = daySnow(1).snow, s1 = stokeScore(1).s, k0 = stokeScore(0).s;
-  const wkend = /^(Sat|Sun)/.test(A.dow);
+  const wkend = /^(Sat|Sun)/.test(A.dow) || offDay(D.report[1].day);  // holidays get the weekend wording too
   const lvl = wkend ? (s1 >= 6 ? 'yes' : s1 >= 4 ? 'maybe' : 'no')
     : (A.level === 'yes' || t >= 6 || s1 >= 8 ? 'yes' : A.level === 'maybe' || t >= 3 || s1 >= 6 ? 'maybe' : 'no');
   const ans = {yes: wkend ? 'HELL YES' : 'YES', maybe: 'MAYBE', no: 'NOPE'}[lvl];
@@ -815,7 +823,7 @@ SUMQ.good.push("Get up there before the Spokane crowd finds out.", "Call in 'stu
 SUMQ.high.push("This is the stuff dreams, divorces and Pucci's tabs are made of.", "Your boss has already called in sick. Beat them to the lot.");
 FOMO.miss.push("Skipped today? Your skis are filing for divorce.", "If you worked today, hope the paycheck tastes like face shots.");
 FOMO.bar.push("Pucci's is calling. Answer it and lie about the cliff you didn't hit.", "Beers at Pucci's with the crew. Loser buys, and you know who you are.");
-function fomo(i) { const d0 = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5); return FOMO.miss[d0 % FOMO.miss.length] + ' ' + FOMO.bar[(d0 + 1) % FOMO.bar.length]; }
+function fomo(i) { const d0 = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5), M = wk(FOMO.miss, D.report[0].day); return M[d0 % M.length] + ' ' + FOMO.bar[(d0 + 1) % FOMO.bar.length]; }
 function daySum(i) {
   const r = D.report[i], k = stokeScore(i), DS = daySnow(i), rp = D.resort ? terrain().rep : null, dn = r.label.split(' ')[0];
   const recap = CLOSED && i === 0, name = recap ? "Today's recap" : EVE && i === 1 ? 'Tomorrow' : dn, out = [];
@@ -842,7 +850,7 @@ function daySum(i) {
   if (flag('rain')) out.push('And it\'s raining. On a ski hill. Cool cool cool.');
   if (!recap && !(i === 0 && LATE)) { const tips = vdict(i) !== r.verdict ? r.tips.filter(t => !/^Firm day/.test(t)) : r.tips, t0 = tips.find(t => !/^Flat light|^No zone/.test(t)); const pf = t0 ? planFix(i, r, t0.split(/ Running:/)[0]) : null; if (pf) out.push('Plan: ' + pf); }
   if (i === 0 && (recap || LATE) && k.s >= 6) { out.push(fomo(i)); return out.join(' '); }
-  const Q = SUMQ[k.s <= 3 ? 'low' : k.s <= 5 ? 'mid' : k.s <= 7 ? 'good' : 'high'], d0 = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5);
+  const Q = wk(SUMQ[k.s <= 3 ? 'low' : k.s <= 5 ? 'mid' : k.s <= 7 ? 'good' : 'high'], r.day), d0 = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5);
   out.push(Q[(d0 + i) % Q.length]);
   return out.join(' ');
 }
@@ -864,7 +872,7 @@ function lede() {
     const W = sb >= 7 ? ["Circle " + dn + ": " + rsn + ". That's a " + sb + "/10, so start practicing your fake cough.", dn + " is the one (" + sb + "/10): " + rsn + ". Tell work you've got 'a thing.'", "Save your sick day for " + dn + ". " + rsn.replace(/^./, c => c.toUpperCase()) + ", " + sb + "/10. Act surprised when it dumps.", dn + " (" + sb + "/10): " + rsn + ". If you miss it, that's a you problem."]
       : sb >= 4 ? ["Next shot worth the gas: " + dn + " (" + sb + "/10), " + rsn + ".", "Keep " + dn + " open: " + rsn + ", " + sb + "/10. Don't schedule a dentist appointment.", dn + " pencils out at " + sb + "/10 with " + rsn + ". Not a hall-of-famer, but it'll do.", "If you can only go once, make it " + dn + " (" + sb + "/10). " + rsn.replace(/^./, c => c.toUpperCase()) + "."]
       : ["Slim pickings ahead. " + dn + " edges it at " + sb + "/10 with " + rsn + ".", "The models are snoring. Least-bad day: " + dn + " (" + sb + "/10), " + rsn + ".", "Nothing big on the radar. " + dn + " wins a weak field at " + sb + "/10. Participation trophy."];
-    const wl = sb === k0.s ? dn + " matches it at " + sb + "/10: " + rsn + ". Two shots, no excuses." : W[(Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5) + bi) % W.length];
+    const wl = sb === k0.s ? dn + " matches it at " + sb + "/10: " + rsn + ". Two shots, no excuses." : wk(W, D.report[bi].day)[(Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5) + bi) % wk(W, D.report[bi].day).length];
     ahead = (k0.s > sb ? (EVE ? "Tomorrow" : "Today") + " beats anything else on the radar. After that, " + (/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(wl) ? wl : wl.replace(/^./, c => c.toLowerCase())) : wl);
     s += ahead;
   }
@@ -1113,7 +1121,7 @@ const FEEL = {
   quiet: [() => 'Quiet night.', () => 'Quiet night. Groomers get their beauty sleep.', () => 'Nothing falling overnight. Cats go to work.', () => 'Dry night. Same snow, fresh cord.']
 };
 function vary(k, x, a) {
-  const P = FEEL[k], G = TL.filter(q => q.gday >= 0), i = Math.max(0, G.indexOf(x));
+  const P = wk(FEEL[k], x && D.report[x.gday] ? D.report[x.gday].day : null), G = TL.filter(q => q.gday >= 0), i = Math.max(0, G.indexOf(x));
   const d0 = new Date(D.report[0].day + 'T12:00:00'), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 864e5);
   const f = P[(doy * 3 + i) % P.length];
   if (typeof f === 'function') return f(a && a.n !== undefined && typeof a === 'object' ? a.n : a);
