@@ -662,14 +662,14 @@
    "status": {
     "Basin Express": "open",
     "Creekside Express": "open",
-    "Great Escape Quad": "open",
-    "Lakeview Triple": "open",
+    "Great Escape Quad": "scheduled",
+    "Lakeview Triple": "scheduled",
     "Musical Carpet": "open",
     "Sunnyside Double": "closed",
     "Cedar Park Express": "scheduled",
-    "Colburn Triple": "open",
+    "Colburn Triple": "scheduled",
     "Idyle Our T-Bar": "scheduled",
-    "Stella Express": "open"
+    "Stella Express": "scheduled"
    }
   }
  },
