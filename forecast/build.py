@@ -71,6 +71,18 @@ def vals(loc, var, m, I):
     v = [s[i] for i in I]
     return None if any(x is None for x in v) else v
 
+def wchill(T, V):
+    """NWS wind chill (°F, mph). Only defined at 50°F or colder with 3+ mph of wind; otherwise the air temp."""
+    return T if T > 50 or V < 3 else 35.74 + 0.6215 * T - 35.75 * V ** 0.16 + 0.4275 * T * V ** 0.16
+
+def chill(where, m, I, temps):
+    w10 = vals(where, "wind_speed_10m", m, I)
+    if not w10: return None
+    if where == "summit":  # 10 m model wind undersells the exposed ridge; lean on the 800 hPa (~6,400 ft) wind too
+        w8 = vals("summit", "wind_speed_800hPa", m, I)
+        if w8: w10 = [max(a, 0.6 * b) for a, b in zip(w10, w8)]
+    return st.mean(wchill(t, v) for t, v in zip(temps, w10))
+
 def block(I):
     r = {}
     for m, lab in MODELS:
@@ -82,12 +94,13 @@ def block(I):
         r[lab] = dict(ss=sum(ss), sv=sum(sv), sb=sum(sb), rb=sum(vals("base", "rain", m, I) or [0]), rv=sum(vals("village", "rain", m, I) or [0]),
                       tb=a, tv=st.mean(tv), ts=c,
                       fz=max(0, min(15000, BASE_FT + (a - 32) / max((a - c) / (SUM_FT - BASE_FT), 0.002))),
-                      g=max(vals("summit", "wind_gusts_10m", m, I) or [0]), cc=st.mean(cc) if cc else None)
+                      g=max(vals("summit", "wind_gusts_10m", m, I) or [0]), cc=st.mean(cc) if cc else None,
+                      wcs=chill("summit", m, I, ts), wcv=chill("village", m, I, tv), wcb=chill("base", m, I, tb))
     if not r: return None
     def med(k):
         v = [x[k] for x in r.values() if x[k] is not None]
         return st.median(v) if v else None
-    out = {k: med(k) for k in ["ss", "sv", "sb", "rb", "rv", "tb", "tv", "ts", "fz", "g", "cc"]}
+    out = {k: med(k) for k in ["ss", "sv", "sb", "rb", "rv", "tb", "tv", "ts", "fz", "g", "cc", "wcs", "wcv", "wcb"]}
     out["ssr"] = [min(x["ss"] for x in r.values()), max(x["ss"] for x in r.values())]
     out["gr"] = [min(x["g"] for x in r.values()), max(x["g"] for x in r.values())]
     out["models"] = {k: {kk: (round(vv, 2) if isinstance(vv, float) else vv) for kk, vv in v.items()} for k, v in r.items()}

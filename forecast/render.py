@@ -750,6 +750,7 @@ function stoke() {
     for (let k = 0; k < n; k++) { const i = el('i'), sz = 2 + Math.random() * 4; i.style.left = (Math.random() * 100) + '%'; i.style.width = i.style.height = sz + 'px';
       i.style.animationDuration = (mode === 'rain' ? 0.7 + Math.random() * 0.5 : 6 + Math.random() * 6) + 's'; i.style.animationDelay = (-Math.random() * 10) + 's'; fx.append(i); } }
 }
+function wchill(T, V) { return T > 50 || V < 3 ? T : 35.74 + 0.6215 * T - 35.75 * Math.pow(V, 0.16) + 0.4275 * T * Math.pow(V, 0.16); }
 function rot(P) { const d = Math.floor(new Date(D.report[0].day + 'T12:00:00') / 864e5); return P[d % P.length]; }
 function sick() {
   const A = D.alert, box = $('sick'); box.replaceChildren(); if (!A) { box.hidden = true; return; }
@@ -1014,6 +1015,9 @@ function grid5() {
     ['Summit', x => [f0(x.b.ts) + '°', tempBg(x.b.ts)], false, 'Temp °F'],
     ['Village', x => [f0(x.b.tv) + '°', tempBg(x.b.tv)]],
     ['Outback', x => [f0(x.b.tb) + '°', tempBg(x.b.tb)]],
+    ['Summit', x => [x.b.wcs == null ? '—' : f0(x.b.wcs) + '°', x.b.wcs != null && x.b.wcs <= -10 ? 'color:var(--pow);font-weight:700' : ''], false, 'Wind chill °F'],
+    ['Village', x => [x.b.wcv == null ? '—' : f0(x.b.wcv) + '°', x.b.wcv != null && x.b.wcv <= -10 ? 'color:var(--pow);font-weight:700' : '']],
+    ['Outback', x => [x.b.wcb == null ? '—' : f0(x.b.wcb) + '°', x.b.wcb != null && x.b.wcb <= -10 ? 'color:var(--pow);font-weight:700' : '']],
     ['Freezing', x => [x.b.fz == null ? '—' : (Math.round(x.b.fz / 100) / 10).toFixed(1) + 'k', x.b.fz > 4700 ? 'color:var(--warm);font-weight:700' : ''], false, 'Freezing & wind'],
     ['Summit gust', x => [f0(x.b.g), x.b.g >= WH ? 'color:var(--warm);font-weight:700' : '']]];
   const gh = (lab) => { const tr = el('tr','grp'), td = el('td', null, lab); tr.append(td); const f = el('td'); f.colSpan = GT.length; tr.append(f); body.append(tr); };
@@ -1343,7 +1347,9 @@ function nowStrip() {
   const t = el('table'), th = el('thead'), hr = el('tr'); hr.append(el('th'), el('th', null, 'Summit'), el('th', null, 'Village')); th.append(hr); t.append(th);
   const tb = el('tbody');
   const row = (k, a, b, as, bs) => { const tr = el('tr'), x = el('td'), y = el('td'); x.append(a); if (as) x.append(el('small', null, as)); y.append(b); if (bs) y.append(el('small', null, bs)); tr.append(el('th', null, k), x, y); tb.append(tr); };
-  row('Temp', S.TemperatureF != null ? S.TemperatureF + '°' : '–', V.TemperatureF != null ? V.TemperatureF + '°' : '–');
+  // 12/26 Ryan: wind chill next to the real temp (NWS formula, sensor temp + sustained wind; only when it actually bites).
+  const wcNow = w => { const T = +w.TemperatureF, V = +w.WindStrengthMph; if (w.TemperatureF == null || isNaN(T)) return null; const c = wchill(T, isNaN(V) ? 0 : V); return c <= T - 2 ? 'wind chill ' + f0(c) + '°' : null; };
+  row('Temp', S.TemperatureF != null ? S.TemperatureF + '°' : '–', V.TemperatureF != null ? V.TemperatureF + '°' : '–', wcNow(S), wcNow(V));
   row('Wind', wind(S), wind(V), gust(S), gust(V));
   const ds0 = D.report && D.report.length ? daySnow(0) : {}, sBad = ds0.summitOK === false && +ss.SinceLiftsClosedIn > 0;
   // Overnight = since lifts closed. Before close, the resort's written update today beats a stake feed that lags it.
