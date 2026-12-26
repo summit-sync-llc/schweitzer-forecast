@@ -111,6 +111,9 @@ check("12/23 pm: no 'nothing groomed' from the afternoon feed", "nothing groomed
 # 12/25: "another 4” overnight, bringing the 24-hour snow total to 9”" was read as 9″ new today.
 o = probe(fx("2026-12-25-630am.json"), "2026-12-25T14:40:00Z")
 check("12/25: overnight is 4, not the 24 h total of 9", "4″ new" in o["why"][0] and "9″ new" not in o["why"][0], o["why"][0])
+# 12/26: "Stella is spinning. The T-Bar is turning, the Outback is OPEN!" on a Saturday report was missed as new terrain.
+o = probe(fx("2026-12-26-630am.json"), "2026-12-26T14:40:00Z")
+check("12/26: Stella and the T-Bar count as just opened", "fresh terrain just opened" in o["why"][0], o["why"][0])
 # 12/18 Ryan: nothing on the page may contradict itself. Run the consistency audit on every fixture at several times of day.
 import glob
 for f in sorted(glob.glob(os.path.join(HERE, "fixtures", "*.json"))):
