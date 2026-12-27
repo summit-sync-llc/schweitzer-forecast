@@ -1167,9 +1167,11 @@ function skier(x) {
   const L = liftsNow(), today = x.gday === 0 && !!L, hosed = today && !L.up.length;
   const OR = today ? openRuns() : null, few = !!OR && OR.length > 0 && OR.length <= 4;
   const lowOnly = hosed && !night, S = q => lowOnly ? (q.b.sv || 0) : (q.b.ss || 0), place = lowOnly ? " on what's open" : ' up top';
-  const recent = back(3).reduce((a, q) => a + S(q), 0), now = S(x), tot = now + recent;
+  const recent = back(3).reduce((a, q) => a + S(q), 0), now = S(x); let tot = now + recent;
   // 3″+ measured today buries whatever thaw or rain the models had earlier: no crust/boilerplate talk through tomorrow.
   const _d0 = D.resort ? daySnow(0) : null, buriedNow = !!_d0 && x.gday >= 0 && x.gday <= 1 && ((_d0.ob || 0) >= 3 || (!EVE && x.gday === 0 && _d0.prior && (_d0.prior.v24 || 0) >= 3) || (_d0.prior && ((_d0.prior.tot || 0) >= 6 || (!EVE && todayBank() >= 5))));  // 12/23: a storm aging out of the 48 h window is still there if it stayed cold  // 12/19 Ryan: 10″ in 48 h = stashes for locals, never 'fat skis away'
+  // 12/27 Ryan: today's notes must use the measured overnight (5″ on the stake), not the model's overnight block.
+  if (x.gday === 0 && !night && _d0 && (_d0.ob || 0) > 0) tot = Math.max(tot, _d0.ob + (x.k === 'AM' ? now : back(3).filter(q => q.k !== 'ov' && q.gday === 0).reduce((a, q) => a + S(q), 0) + now));
   const P48 = D.past48, crust = !buriedNow && (back(8).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) || (i < 6 && !!P48 && (P48.tvmax > 33 || P48.rv > 0.05) && back(8).reduce((a, q) => a + (q.b.ss || 0), 0) < 3)) && b.tv < 32;
   const windy = back(3).concat([x]).some(q => q.b.g >= 25);
   const T = lowOnly ? b.tv : b.ts, rainV = b.rv >= 0.02 && b.sv < 0.05, rainB = b.rb >= 0.02 && b.sb < 0.05;
@@ -1207,8 +1209,9 @@ function skier(x) {
   else if (b.fz > 4700) out.push('Snow below about ' + (Math.round(b.fz / 100) * 100).toLocaleString() + ' ft turns heavy' + (hosed ? ", and nothing open gets you above it." : '.'));
   const day = D.report[x.gday];
   if (today && !few) {
-    const pick = OR.slice().sort((a, c) => (c.groomed !== 'No') - (a.groomed !== 'No')).slice(0, 4).map(t => t.name + (t.groomed !== 'No' ? ' (groomed)' : ''));
-    out.push('Go: ' + pick.join(', ') + (L.ch.length ? ' off ' + L.ch.join(' and ') : '') + '.');
+    // Powder: ungroomed runs first. Firm: groomers first. Only name the chairs when it's a short list (no 9-lift run-on).
+    const pow = tot >= 3, pick = OR.slice().sort((a, c) => pow ? (a.groomed !== 'No') - (c.groomed !== 'No') : (c.groomed !== 'No') - (a.groomed !== 'No')).slice(0, 12).filter((t, j, A) => { const st = ({AM: 0, Mid: 4, PM: 8}[x.k] || 0); return A.length - st >= 4 ? j >= st : true; }).slice(0, 4).map(t => t.name + (pow ? '' : t.groomed !== 'No' ? ' (groomed)' : ''));
+    out.push('Go: ' + pick.join(', ') + (L.ch.length && L.ch.length <= 3 ? ' off ' + L.ch.join(' and ') : '') + '.');
   } else if (!today && day && !day.tie) { const best = (day.zones || []).find(z => zoneOpenOn(z.id, x.gday));
     if (best) out.push('Go: ' + ZN[best.id].name + '.'); }
   const tr = day && day.transport;

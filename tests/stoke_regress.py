@@ -143,6 +143,10 @@ for n, w in (("2026-12-26-630am.json", "2026-12-26T19:15:00Z"), ("2026-12-23-3pm
 # ("p.m." split the sentence, "5 more inches" didn't parse). Overnight was 5.
 o = probe(fx("2026-12-27-6am.json"), "2026-12-27T14:40:00Z")
 check("12/27: overnight is 5, not yesterday's 3", "5″ new" in o["why"][0] and not o["bad"], o["why"][0] + " " + str(o["bad"]))
+# 12/27 Ryan: 8/10 with 5″ overnight but the note said "Corduroy day... hardpack by 11" and listed 9 chairs. Today's notes use the
+# measured overnight, powder days point at ungroomed runs, and long chair lists are dropped.
+o = probe(fx("2026-12-27-6am.json"), "2026-12-27T15:15:00Z")
+check("12/27: today's notes read the 5 inches, no corduroy", "Corduroy" not in o["grid"][0] and "5.1″" in o["grid"][0] and "Sunnyside Double and" not in o["grid"][0], o["grid"][0][:300])
 # 12/18 Ryan: nothing on the page may contradict itself. Run the consistency audit on every fixture at several times of day.
 import glob
 for f in sorted(glob.glob(os.path.join(HERE, "fixtures", "*.json"))):
