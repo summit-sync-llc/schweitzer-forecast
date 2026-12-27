@@ -139,6 +139,10 @@ for n, w in (("2026-12-26-630am.json", "2026-12-26T19:15:00Z"), ("2026-12-23-3pm
             if t in seen and seen[t] != i: dup.append(t)
             seen.setdefault(t, i)
     check("no repeated day text (" + n + ")", not dup, "; ".join(sorted(set(dup))))
+# 12/27: "Crews cleared 3 inches off the stake at 3 p.m. yesterday, and then a whopping 5 more inches fell overnight" read as 3 new
+# ("p.m." split the sentence, "5 more inches" didn't parse). Overnight was 5.
+o = probe(fx("2026-12-27-6am.json"), "2026-12-27T14:40:00Z")
+check("12/27: overnight is 5, not yesterday's 3", "5″ new" in o["why"][0] and not o["bad"], o["why"][0] + " " + str(o["bad"]))
 # 12/18 Ryan: nothing on the page may contradict itself. Run the consistency audit on every fixture at several times of day.
 import glob
 for f in sorted(glob.glob(os.path.join(HERE, "fixtures", "*.json"))):

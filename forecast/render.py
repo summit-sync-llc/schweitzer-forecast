@@ -463,7 +463,8 @@ function reportInfo() {
       if (seen.has(hdr + body0.slice(0, 40))) continue; seen.add(hdr + body0.slice(0, 40));
       // stop at an update stamped with another date (yesterday's text left in the report)
       const dm = /(\d{1,2})\/(\d{1,2})/.exec(hdr + ' ' + body0.slice(0, 20)); if (dm && dm[1] + '/' + dm[2] !== md) break;
-      const sents = body0.split(/Mountain Deals:|As a friendly reminder/i)[0].split(/(?<=[.!?])\s+/);
+      // 12/27: judge clauses, not whole sentences: "cleared 3 inches at 3 p.m. yesterday, and then 5 more inches fell overnight" is 5 new.
+      const sents = body0.split(/Mountain Deals:|As a friendly reminder/i)[0].replace(/\b([ap])\.m\./gi, '$1m').split(/(?<=[.!?])\s+/).flatMap(t => t.split(/,?\s+(?:and then|then|but then)\s+|;\s+/i));
       let yCtx = false;  // 12/16: "Yesterday was one for the brave. The storm added another 4 inches..." is a recap, not overnight
       for (const st of sents) {
         if (/\byesterday\b/i.test(st)) yCtx = true;
@@ -473,7 +474,7 @@ function reportInfo() {
         if (!/\b(stake|overnight|last night|new|fresh|picked up|since|storm|this morning|on the ground|fell|dropped|up top|so far|dumping)\b/i.test(st)) continue;
         // 12/25: "another 4” overnight, bringing the 24-hour snow total to 9”" is 4 new: drop the running-total clause.
         const st0 = st.replace(/,?\s*\b(bringing|which brings|making it|for an? (?:\d+[- ]hour |storm |new )?total)\b.*$/i, '').replace(/\b(?:\d+[- ]hour |storm |snow )*totals? (?:of|to|is|at)\b.*$/i, '');
-        let v = null; const ms = [...st0.matchAll(/(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|eighteen|twenty)\s*(?:"|”|″|''|-?\s?inch(?:es)?)/gi)];
+        let v = null; const ms = [...st0.matchAll(/(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|eighteen|twenty)\s*(?:more\s+|new\s+|fresh\s+)?(?:"|”|″|''|-?\s?inch(?:es)?)/gi)];
         if (ms.length) v = Math.max(...ms.map(m => isNaN(+m[1]) ? W[m[1].toLowerCase()] : +m[1]));
         else if (/\b(an|one) inch\b/i.test(st)) v = 1; else if (/\bhalf an inch\b/i.test(st)) v = 0.5; else if (/\b(dusting|skiff|trace)\b/i.test(st)) v = 0.3;
         const wh = /\b(up top|summit)\b/i.test(st) ? 'up top' : /\b(village|down low)\b/i.test(st) ? 'village' : null;
