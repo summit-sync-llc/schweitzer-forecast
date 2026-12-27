@@ -10,9 +10,12 @@ const CACHE = 'schw-v1', WAIT = 6000;
 // Files that rarely change: shown from the saved copy right away, refreshed in the background.
 const STEADY = /\/(leaflet\.(js|css)|radar\.(js|css)|map-(bowl|outback)\.jpg|vexo-logo\.png|icon-\d+\.png|apple-touch-icon\.png)$/;
 
+// Saved on the first visit, so the app works with no signal from then on. One missing file doesn't stop the rest.
+const SHELL = ['/', '/leaflet.js', '/leaflet.css', '/radar.js', '/radar.css', '/map-bowl.jpg', '/map-outback.jpg', '/vexo-logo.png', '/icon-192.png', '/apple-touch-icon.png'];
+
 self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c => c.add(new Request('/', {cache: 'no-cache'}))).catch(() => {}));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(f => c.add(new Request(f, {cache: 'no-cache'})).catch(() => {})))));
 });
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

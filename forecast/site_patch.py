@@ -30,7 +30,7 @@ sub('<title>Schweitzer ski forecast</title>', '<title>Schweitzer Forecast</title
     '<meta name="apple-mobile-web-app-title" content="Schweitzer">'
     '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">')
 sub('content="width=device-width,initial-scale=1"', 'content="width=device-width,initial-scale=1,viewport-fit=cover"')
-sub('<h1>Schweitzer ski forecast</h1>', '<h1>Schweitzer Forecast</h1><p class="oldbar" id="oldbar" role="status" hidden></p>')
+sub('<h1>Schweitzer ski forecast</h1>', '<h1>Schweitzer Forecast</h1>')
 
 # Cam card copy.
 page = re.sub(r"(<h3>Live cams</h3><p class=\"note\">)[^<]*(</p>)",
@@ -47,7 +47,7 @@ CSS = """
 .cam .cap small{display:block;opacity:.75}
 .cams .cam .cap a{white-space:nowrap;display:inline;border:0;padding:0;min-height:0}
 .cams .cam .cap a::before{display:none}
-.oldbar{margin:6px 0 10px;padding:10px 14px;border-radius:10px;background:#ffd166;color:#1b1503;font-size:14px;font-weight:600}
+.oldbar{position:fixed;z-index:1000;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);margin:0;padding:10px 14px;border-radius:10px;text-align:center;box-shadow:0 4px 20px #000a;background:#ffd166;color:#1b1503;font-size:14px;font-weight:600}
 .oldbar[hidden],.addapp[hidden]{display:none}
 .addapp{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 12px;border-radius:12px;background:#ffffff12;border:1px solid #ffffff22;font-size:14px;color:#e6f2f6}
 .addapp img{width:36px;height:36px;border-radius:9px}.addapp span{flex:1}
@@ -84,6 +84,7 @@ function _artifactCams() {"""
 sub("function cams() {", JS)
 
 # Reload when a newer build is published (checks every 5 min while the tab is visible, and on return to the tab).
+sub("</body>", '<p class="oldbar" id="oldbar" role="status" hidden></p></body>')
 # In the installed app the same check also runs once shortly after opening, in case a slow connection opened the saved copy.
 REFRESH = """<script>
 (function(){const cur=%s,label=%s;

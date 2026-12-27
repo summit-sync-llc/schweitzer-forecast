@@ -32,7 +32,7 @@ Delete the `ski` CNAME record and disable the workflow. The VEXO app is never in
 ## Installed app (home screen)
 
 `static/manifest.webmanifest`, `static/sw.js` and the icons make the site installable as "Schweitzer Forecast". `site_patch.py` adds the tags,
-the one-time install tip and the yellow "No signal" / "running late" bar. The network always wins; the saved copy only opens when there is no
+the one-time install tip and the yellow "No signal" / "running late" bar at the bottom of the screen. The network always wins; the saved copy only opens when there is no
 signal, the server errors, or it takes over 6 seconds. To switch the saved copy off on every phone, follow the comment at the top of `sw.js` (don't just delete the file).
 
 ## Refresh cadence
