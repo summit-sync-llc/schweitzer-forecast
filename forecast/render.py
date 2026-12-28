@@ -67,7 +67,7 @@ h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 6px;text-wrap:bala
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
 .dayhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}.dayhead h2{font-size:34px;margin:0;margin-right:auto;line-height:1}
-.vd{color:#fff;padding:3px 12px;border-radius:999px;font-size:20px}.cf{color:var(--mut);font-size:14px}
+.vd{color:#fff;padding:3px 12px;border-radius:999px;font-size:20px}.vd.gw,.grid5 .dh th span.gw{color:#0b0b10}.cf{color:var(--mut);font-size:14px}
 .flags{margin:0 0 12px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}.flags li{background:color-mix(in srgb,var(--skip) 14%,transparent);color:var(--skip);font-weight:600;font-size:14px;padding:4px 10px;border-radius:999px}
 h3{font-size:24px;margin:0 0 8px}
 .tips{margin:0;padding-left:20px}.tips li{margin-bottom:6px}
@@ -1021,7 +1021,7 @@ function grid5() {
   const GT = TL.filter(x => x.gday >= 0);
   D.report.forEach((d, i) => { const cols = GT.filter(x => x.gday === i); if (!cols.length) return;
     const th = el('th', null, new Date(d.day + 'T12:00:00Z').toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'})); th.colSpan = cols.length;
-    const v = el('span', VC[vdict(i)], vdict(i)); th.append(v); th.className = 'dclick' + (i === sel ? ' dsel' : ''); th.tabIndex = 0; th.setAttribute('role','button');
+    const v = el('span', 'gw', GW(stokeScore(i).s)); v.style.background = GC(stokeScore(i).s); th.append(v); /* same word and color as the score tile */ th.className = 'dclick' + (i === sel ? ' dsel' : ''); th.tabIndex = 0; th.setAttribute('role','button');
     th.addEventListener('click', () => pick(i)); th.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(i); } }); dh.append(th);
     cols.forEach((x, j) => { const k = GT.indexOf(x), h = el('th', (j === 0 ? 'g0 ' : '') + 'bclick' + (k === selB ? ' selc' : '') + (x.start <= nowT && x.end > nowT ? ' curh' : ''), x.lab); h.dataset.i = k; h.tabIndex = 0; h.setAttribute('role','button'); h.setAttribute('aria-pressed', k === selB);
       h.addEventListener('click', () => pickB(k)); h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickB(k); } }); bh.append(h); }); });
@@ -1191,6 +1191,9 @@ function skier(x) {
   } else if (windy && T <= 26 && !hosed) {
     feel = vary('wind', x);
   } else feel = vary(T <= 26 ? 'groom' : 'firm', x);
+  // The amount in a note is a 24 h running total (this block plus the three before it), so say so when most fell earlier.
+  if (!night && tot >= 0.3 && tot < 6 && Math.abs(tot - now - recent) < 0.01 && recent >= 0.3)
+    feel += " That's over 24 hours, with " + (now >= 0.05 ? sn(now) : 'nothing new') + ({AM: ' in the morning.', Mid: ' at midday.', PM: ' in the afternoon.'}[x.k] || '.');
   if (tot >= 3 && !night) { const [pc, w] = dens(T); feel += ' Call it ~' + pc + '% water, ' + w + '.'; }
   if (now >= 0.5 && i > 0) { const pv = G[i - 1], pT = lowOnly ? pv.b.tv : pv.b.ts;
     if (crust && T < 32) feel += " Bond's shit: it's sitting on a rain crust, so it'll slide on anything steep.";
@@ -1271,7 +1274,7 @@ function render() {
   const r = D.report[sel];
   board.querySelectorAll('.tile').forEach((b, i) => b.setAttribute('aria-pressed', i === sel));
   $('dtitle').textContent = r.label;
-  $('dverdict').textContent = vdict(sel); $('dverdict').className = 'vd ' + VC[vdict(sel)];
+  $('dverdict').textContent = GW(stokeScore(sel).s); $('dverdict').className = 'vd gw'; $('dverdict').style.background = GC(stokeScore(sel).s);
   const ds0 = sel === 0 && D.resort ? daySnow(0) : null;
   $('dconf').textContent = r.conf + " confidence · " + (ds0 && ds0.ob != null ? (ds0.ob > 0 ? ds0.ob + "″ measured " + (/stake/.test(ds0.src || "") ? "overnight" : "today") + " (" + ds0.src + ") + " : "nothing measured overnight + ") + sn(Math.max(0, ds0.snow - ds0.ob)) + " more in the day forecast" : sn(r.tmed) + " model median, overnight plus day" + (sel > 0 && daySnow(sel).nws && daySnow(sel).nws.hi > 0 ? " · NWS " + daySnow(sel).nws.txt : ""));
   const cw = crowd(r.day, daySnow(sel).snow); $('dflags').replaceChildren(...r.flags.map(f => el('li', null, f)), Object.assign(el('li', 'crowd c' + cw[0], cw[1])));
