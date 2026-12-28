@@ -23,14 +23,14 @@ sub('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content
 page = re.sub(r'<meta name="claude:search"[^>]*>', '', page, count=1)
 
 # Installable app: name, icon, full-screen. The files live in static/ (manifest.webmanifest, sw.js, icons).
-sub('<title>Schweitzer ski forecast</title>', '<title>Schweitzer Forecast</title>'
+sub('<title>Schweitzer ski forecast</title>', '<title>Schwiz Forecast</title>'
     '<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">'
     '<link rel="icon" type="image/png" href="icon-192.png">'
     '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
-    '<meta name="apple-mobile-web-app-title" content="Schweitzer">'
+    '<meta name="apple-mobile-web-app-title" content="Schwiz">'
     '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">')
 sub('content="width=device-width,initial-scale=1"', 'content="width=device-width,initial-scale=1,viewport-fit=cover"')
-sub('<h1>Schweitzer ski forecast</h1>', '<h1>Schweitzer Forecast</h1>')
+sub('<h1>Schweitzer ski forecast</h1>', '<h1>Schwiz Forecast</h1>')
 
 # Cam card copy.
 page = re.sub(r"(<h3>Live cams</h3><p class=\"note\">)[^<]*(</p>)",
