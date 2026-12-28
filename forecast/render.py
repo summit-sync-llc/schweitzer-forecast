@@ -326,7 +326,7 @@ const sn = (x) => x == null ? "—" : (x < 0.05 ? "0" : x.toFixed(1)) + "″";
 const f0 = (x) => x == null ? "—" : Math.round(x) + "";
 const fz = (x) => x == null ? "—" : (Math.round(x/100)*100).toLocaleString() + " ft" + (x < 3960 ? " (below base)" : "");
 const ZN = Object.fromEntries(D.zones.map(z => [z.id, z]));
-const RC = ["#8b5cf6","#ec4899","#2dd4bf","#6b6b7b"];
+const RC = ["#8b5cf6","#ec4899","#2dd4bf","#6b6b7b","#6b6b7b"];
 // After the lifts close (4 PM PT) today is done: the page leads with tomorrow, and today's tile turns into a recap.
 const CLOSED = (() => { const p = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'}).formatToParts(new Date()), g = t => (p.find(x => x.type === t) || {}).value;
   const day = g('year') + '-' + g('month') + '-' + g('day'); return D.report.length > 1 && (day > D.report[0].day || (day === D.report[0].day && +g('hour') >= 16)); })();
