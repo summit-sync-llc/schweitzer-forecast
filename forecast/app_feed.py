@@ -10,17 +10,17 @@ PROBE = r"""
 try{const r1=x=>x==null?null:Math.round(x*10)/10,r0=x=>x==null?null:Math.round(x),iso=t=>new Date(t).toISOString().slice(0,19)+'Z';
 const T=id=>{const e=document.getElementById(id);return e&&!e.hidden?e.textContent.trim():''},R=D.resort;
 const o={v:1,generated:iso(D.generated),season:{closedToday:CLOSED,focus:sel},
- days:D.report.map((r,i)=>{const k=stokeScore(i);return{date:r.day,label:r.label,score:k.s,color:GC(k.s),rating:GW(k.s),line:k.line,why:k.why2,summary:daySum(i),verdict:vdict(i),snow:r1(daySnow(i).snow),confidence:r.conf,
+ days:D.report.map((r,i)=>{const k=stokeScore(i);return{date:r.day,label:r.label,score:k.s,color:GC(k.s),rating:GW(k.s),line:k.line,why:k.why2,summary:daySum(i),verdict:GW(k.s),snow:r1(daySnow(i).snow),confidence:r.conf,
   blocks:TL.filter(x=>x.gday===i).map(x=>({name:x.lab,hours:x.hrs,start:iso(x.start),end:iso(x.end),snowSummit:r1(x.b.ss),snowVillage:r1(x.b.sv),rainVillage:r1(x.b.rv),tempSummit:r0(x.b.ts),tempVillage:r0(x.b.tv),tempBase:r0(x.b.tb),
    chillSummit:r0(x.b.wcs),freezing:x.b.fz==null?null:Math.round(x.b.fz/100)*100,gust:r0(x.b.g),cloud:r0(x.b.cc),note:skier(x)})),
-  zones:zonesRanked(r).map((z,n)=>({id:z.id,name:ZN[z.id].name,rank:n+1,why:z.why||[]})),
+  zones:zonesRanked(r).map((z,n)=>({id:z.id,name:ZN[z.id].name,rank:r.tie?null:n+1,why:z.why||[]})),
   models:Object.entries(r.tot).map(([name,snow])=>({name,snow:r1(snow)}))}}),
  alerts:D.alerts||[],
  callInSick:(b=>b&&!b.hidden?{question:(b.querySelector('.q')||{}).textContent||'',answer:(b.querySelector('.a')||{}).textContent||'',why:(b.querySelector('.w')||{}).textContent||''}:null)(document.getElementById('sick')),
  snowpack:D.snowpack?{date:D.snowpack.date,percentOfNormal:D.snowpack.pct,depth:D.snowpack.depth}:null,
  avalanche:D.avy?{expires:D.avy.expires,summary:D.avy.bottom,today:D.avy.danger.current,tomorrow:D.avy.danger.tomorrow,problems:(D.avy.problems||[]).map(p=>({name:p.name,likelihood:p.likelihood})),link:D.avy.link}:null,
- resort:R?{updated:R.updated,openAcres:+R.open_acres||null,totalAcres:+R.total_acres||null,lifts:R.lifts.map(l=>({name:l.name,area:l.area,status:l.status,hours:l.hours||''})),
-  runs:R.trails.map(t=>({name:t.name,chair:t.chair||'',status:t.status,groomed:t.groomed==='Yes'}))}:null};
+ resort:R?{updated:R.updated,openAcres:+R.open_acres||null,totalAcres:+R.total_acres||null,lifts:R.lifts.map(l=>({name:l.name,area:l.area,status:l.status,hours:/closed/i.test(l.hours||'')?'':l.hours||''})),
+  runs:R.trails.map(t=>({name:t.name,chair:t.chair||'',status:t.status,groomed:(t.groomed||'No')!=='No'}))}:null};
 document.body.setAttribute('data-app',JSON.stringify(o));}catch(e){document.body.setAttribute('data-app',JSON.stringify({err:String(e.stack)}))}
 """
 def build(out):
