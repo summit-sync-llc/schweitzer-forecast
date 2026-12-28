@@ -110,3 +110,10 @@ open(p, "w").write(page)
 json.dump({"generated": data["generated"], "label": data["generated_label"], "errors": data["errors"]},
           open(os.path.join(OUT, "version.json"), "w"))
 print("site_patch ok")
+
+# Data feed for the iPhone app. Never allowed to stop the site from publishing.
+try:
+    import app_feed
+    print(app_feed.run(OUT))
+except Exception as e:
+    print("app feed skipped:", e)

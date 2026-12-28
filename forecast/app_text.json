@@ -1,0 +1,10 @@
+{
+  "notice": null,
+  "text": {},
+  "credits": [
+    {"name": "Open-Meteo", "link": "https://open-meteo.com/"},
+    {"name": "National Weather Service", "link": "https://www.weather.gov/otx/"},
+    {"name": "Idaho Panhandle Avalanche Center", "link": "https://www.idahopanhandleavalanche.org/"},
+    {"name": "USDA NRCS SNOTEL", "link": "https://www.nrcs.usda.gov/"}
+  ]
+}
