@@ -24,7 +24,11 @@ for n in sorted(x for x in os.listdir(F) if x.endswith(".json")):
         for b in x["blocks"]:
             if not (ISO.match(b["start"]) and b["start"] < b["end"] and b["note"]): bad.append("block %s %s" % (x["date"], b["name"]))
             if re.search(r"undefined|NaN|\[object", json.dumps(b)): bad.append("junk text " + b["name"])
-        if sorted(z["rank"] for z in x["zones"]) != list(range(1, len(x["zones"]) + 1)): bad.append("zone ranks")
+        if [z["rank"] for z in x["zones"]] != ([None] * len(x["zones"]) if r.get("tie") else list(range(1, len(x["zones"]) + 1))): bad.append("zone ranks")
+    if d.get("resort"):
+        want = sum(1 for t in d["resort"]["trails"] if t["groomed"] != "No"); got = sum(1 for t in a["resort"]["runs"] if t["groomed"])
+        if want != got: bad.append("groomed runs %d, resort says %d" % (got, want))
+        if any("closed" in l["hours"].lower() for l in a["resort"]["lifts"]): bad.append("lift hours say closed")
     check(n, not bad, bad)
 d = json.load(open(os.path.join(F, sorted(x for x in os.listdir(F) if x.endswith(".json"))[-1])))
 d2 = json.loads(json.dumps(d)); d2.update(alerts=["Winter Storm Warning"], resort=None, avy=None, snowpack=None, alert=None); o = page(d2)
