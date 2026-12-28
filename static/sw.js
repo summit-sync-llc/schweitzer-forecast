@@ -6,12 +6,12 @@
      self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.map(c => caches.delete(c)))).then(() => self.clients.claim())));
    Each phone drops the saved copy the next time it opens the app with a signal, and the app is then a plain web page.
    Don't just delete this file: phones would keep running the copy they have. */
-const CACHE = 'schw-v1', WAIT = 6000;
+const CACHE = 'schw-v2', WAIT = 6000;
 // Files that rarely change: shown from the saved copy right away, refreshed in the background.
-const STEADY = /\/(leaflet\.(js|css)|radar\.(js|css)|map-(bowl|outback)\.jpg|vexo-logo\.png|icon-\d+\.png|apple-touch-icon\.png)$/;
+const STEADY = /\/(leaflet\.(js|css)|radar\.(js|css)|trail-(bowl|outback)\.jpg|vexo-logo\.png|icon-\d+\.png|apple-touch-icon\.png)$/;
 
 // Saved on the first visit, so the app works with no signal from then on. One missing file doesn't stop the rest.
-const SHELL = ['/', '/leaflet.js', '/leaflet.css', '/radar.js', '/radar.css', '/map-bowl.jpg', '/map-outback.jpg', '/vexo-logo.png', '/icon-192.png', '/apple-touch-icon.png'];
+const SHELL = ['/', '/leaflet.js', '/leaflet.css', '/radar.js', '/radar.css', '/trail-bowl.jpg', '/trail-outback.jpg', '/vexo-logo.png', '/icon-192.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

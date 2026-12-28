@@ -10,7 +10,7 @@ ISO = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 F = os.path.join(HERE, "fixtures")
 def page(d):
     o = tempfile.mkdtemp(); render.write(o, d)
-    for m in ("map-bowl.jpg", "map-outback.jpg"): shutil.copy(os.path.join(HERE, "..", "static", m), o)
+    for m in ("trail-bowl.jpg", "trail-outback.jpg"): shutil.copy(os.path.join(HERE, "..", "static", m), o)
     return o
 for n in sorted(x for x in os.listdir(F) if x.endswith(".json")):
     d = json.load(open(os.path.join(F, n))); o = page(d)
@@ -32,7 +32,7 @@ for n in sorted(x for x in os.listdir(F) if x.endswith(".json")):
             if re.search(r"undefined|NaN|\[object", json.dumps(z)): bad.append("junk zone text " + z["id"])
     if not {z["id"] for x in a["days"] for z in x["zones"]} <= {z["id"] for m in a["maps"] for z in m["zones"]}: bad.append("map outlines don't match the zones")
     if any(not 0 <= v <= 1 for m in a["maps"] for z in m["zones"] for q in z["outline"] + [z["badge"]] for v in q) or any(not m["name"] or not m["credit"] or not m["lifts"] for m in a["maps"]): bad.append("map outlines or labels")
-    if any(not re.match(r"^https://schweitzer\.summit-sync\.com/map-\w+\.jpg\?v=[0-9a-f]{10}$", m["image"] or "") for m in a["maps"]): bad.append("map image address")
+    if any(not re.match(r"^https://schweitzer\.summit-sync\.com/trail-\w+\.jpg\?v=[0-9a-f]{10}$", m["image"] or "") for m in a["maps"]): bad.append("map image address")
     if d.get("resort"):
         want = sum(1 for t in d["resort"]["trails"] if t["groomed"] != "No"); got = sum(1 for t in a["resort"]["runs"] if t["groomed"])
         if want != got: bad.append("groomed runs %d, resort says %d" % (got, want))

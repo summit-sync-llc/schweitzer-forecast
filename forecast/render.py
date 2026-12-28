@@ -82,12 +82,12 @@ h3{font-size:24px;margin:0 0 8px}
 .tab{all:unset;cursor:pointer;font:600 15px Manrope,sans-serif;padding:10px 14px;border-radius:999px;border:1px solid var(--line);min-height:20px}
 .tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tab:focus-visible{outline:2px solid var(--pow)}
 .wind{margin-left:auto;font-size:14px;color:var(--mut);display:flex;align-items:center;gap:6px}.wind svg{width:34px;height:34px}
-.map{position:relative;width:100%;aspect-ratio:1920/1484;border-radius:10px;overflow:hidden;background:#cfe0ea}
+.map{position:relative;width:100%;aspect-ratio:2000/1434;border-radius:10px;overflow:hidden;background:#cfe0ea}
 .map img,.map svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .zfill{cursor:pointer;transition:opacity .2s}.zfill.dim{opacity:.25}
 .badge .bn{font:800 104px "Big Shoulders Display",sans-serif;fill:#fff;pointer-events:none}.badge .bc{font:800 52px Manrope,sans-serif;fill:#fff;paint-order:stroke;stroke:#000b;stroke-width:8px;letter-spacing:2px;pointer-events:none}
 .liftcap{position:absolute;left:10px;bottom:10px;z-index:2;margin:0;background:#0b1d26e6;color:#fff;padding:6px 10px;border-radius:8px;font-size:13px}
-.credit{font-size:11px;color:var(--mut);margin:8px 0 0}
+.credit{font-size:11px;color:var(--mut);margin:8px 0 0}.credit a{color:inherit}
 .zrep{margin-top:12px}.zrh{display:flex;align-items:center;gap:10px}.zrb{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 20px "Big Shoulders Display",sans-serif}
 .zrh b{display:block;font:700 22px/1.1 "Big Shoulders Display",sans-serif}.zrh small{color:var(--mut);font-size:12px}
 .zrt{font-size:16px;line-height:1.5;margin:10px 0}.zrl,.zrp{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
@@ -270,7 +270,7 @@ details>summary{cursor:pointer}
 <div class="card mapcard"><div class="tabs" role="tablist"><button type="button" role="tab" class="tab" data-m="bowl">Schweitzer Bowl</button><button type="button" role="tab" class="tab" data-m="outback">Outback Bowl</button><span class="wind" id="wind"></span></div>
 <div class="map" id="map"><p class="liftcap" id="liftcap" hidden></p></div>
 <div class="zrep" id="zrep" aria-live="polite"></div>
-<p class="credit">Map © Schweitzer Mountain Resort, art by James Niehues</p></div>
+<p class="credit">Illustrated winter terrain. Follow resort signs and closures. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> via OpenSkiData (ODbL). Mapzen elevation, USGS imagery, Microsoft footprints.</p></div>
 <div class="card plancard"><h3>Game plan</h3><ul class="tips" id="tips"></ul><p class="note" id="windline" hidden></p></div>
 
 </div></section>
@@ -910,8 +910,16 @@ function lede() {
   $('lede').textContent = sel === b0 ? (EVE ? 'Lifts are closed. ' : '') + daySum(b0) + (ahead ? ' Looking ahead: ' + ahead : '') + pb : daySum(sel);
 }
 
-const ZPOLY = {"bowl": {"bowl": [[30, 745], [330, 385], [1290, 305], [1310, 420], [1440, 520], [1590, 640], [1200, 860], [940, 930], [760, 950], [330, 880]]}, "outback": {"cedar": [[1091, 523], [1109, 523], [1251, 620], [1331, 829], [1200, 933], [1093, 1027], [993, 1067], [920, 920], [853, 747], [1020, 623]], "lakeside": [[700, 285], [1000, 240], [1125, 275], [1090, 520], [1020, 620], [830, 700], [760, 600], [730, 430]], "northridge": [[1150, 285], [1640, 370], [1645, 780], [1510, 900], [1330, 830], [1250, 620], [1110, 520]], "stella": [[360, 680], [520, 640], [800, 770], [880, 1050], [930, 1300], [850, 1340], [400, 1330], [150, 1250], [200, 800]]}};
-const LIFTLINES = {"bowl": {"Lakeview Triple": [[366, 376], [528, 574]], "Basin Express": [[582, 545], [932, 935]], "Great Escape Quad": [[935, 935], [1285, 322]], "Creekside Express": [[926, 1470], [935, 935]], "Sunnyside Double": [[1100, 1110], [1590, 650]], "Musical Carpet": [[952, 945], [962, 1085]]}, "outback": {"Colburn Triple": [[1128, 272], [822, 692]], "Cedar Park Express": [[1105, 325], [982, 1062]], "Stella Express": [[362, 678], [975, 1322]], "Idyle Our T-Bar": [[1462, 378], [1640, 366]], "Great Escape Quad": [[520, 418], [862, 212]], "Lakeview Triple": [[700, 225], [910, 90]], "Basin Express": [[395, 470], [745, 252]], "Sunnyside Double": [[400, 512], [510, 495]], "Creekside Express": [[0, 605], [395, 510]]}};
+// Ryan's own trail maps (12/28). Outlines and lift ends are in image pixels, MAPW x MAPH; lift ends come from the map file itself,
+// except by the village, where three are nudged off the printed Musical Carpet label.
+// A new image needs a new file name (installed copies keep saved images) and new outlines; also list the file in static/sw.js.
+const MAPW = 2000, MAPH = 1434, MAPIMG = {bowl: 'trail-bowl.jpg', outback: 'trail-outback.jpg'};
+const ZPOLY = {"bowl": {"bowl": [[140, 450], [185, 410], [300, 408], [460, 405], [515, 392], [715, 357], [1100, 254], [1200, 330], [1400, 480], [1590, 588], [1862, 588], [1810, 640], [1750, 860], [1705, 968], [1600, 1012], [1480, 1036], [1255, 1018], [1115, 892], [1005, 878], [905, 882], [830, 940], [680, 945], [480, 912], [375, 888], [300, 948], [238, 952], [190, 900], [150, 770], [106, 645]]}, "outback": {"lakeside": [[745, 480], [872, 335], [1280, 272], [1318, 292], [1235, 408], [1090, 545], [905, 655], [862, 640], [815, 575], [748, 512]], "northridge": [[1345, 310], [1510, 352], [1640, 445], [1678, 487], [1798, 598], [1700, 762], [1530, 848], [1460, 925], [1285, 948], [1335, 890], [1368, 815], [1312, 622], [1360, 555], [1330, 400]], "cedar": [[1245, 415], [1300, 400], [1345, 560], [1300, 620], [1350, 790], [1310, 885], [1150, 905], [960, 1000], [865, 1082], [850, 975], [900, 800], [1050, 590], [1160, 480]], "stella": [[345, 682], [480, 612], [610, 562], [740, 520], [865, 690], [888, 800], [822, 935], [850, 1070], [828, 1200], [796, 1250], [680, 1212], [500, 1272], [345, 1245], [208, 1010], [272, 925], [300, 835]]}};
+// Where each rank badge sits: inside its zone, clear of the lift tap areas.
+const BADGE = {bowl: [840, 590], lakeside: [945, 420], northridge: [1510, 640], cedar: [1215, 735], stella: [445, 930]};
+// Part of each lift line (0 to 1 from its first end) where the map prints the lift's name, left clear so it stays readable.
+const LIFTGAP = {"Lakeview Triple": [0.222, 0.773], "Basin Express": [0.397, 0.644], "Great Escape Quad": [0.36, 0.64], "Creekside Express": [0.319, 0.77], "Sunnyside Double": [0.388, 0.61], "Colburn Triple": [0.598, 0.882], "Cedar Park Express": [0.369, 0.631], "Stella Express": [0.431, 0.564], "Idyle Our T-Bar": [0.075, 0.929]};
+const LIFTLINES = {"bowl": {"Lakeview Triple": [[183, 427], [420, 587]], "Basin Express": [[476, 544], [978, 892]], "Great Escape Quad": [[1024, 861], [1107, 264]], "Creekside Express": [[1236, 1272], [1045, 932]], "Sunnyside Double": [[1255, 1007], [1582, 596]], "Musical Carpet": [[1048, 868], [1048, 868]]}, "outback": {"Colburn Triple": [[1321, 292], [895, 633]], "Cedar Park Express": [[1244, 419], [899, 1039]], "Stella Express": [[480, 624], [796, 1243]], "Idyle Our T-Bar": [[1678, 487], [1795, 597]]}};
 const liftStatus = (n) => { const R = D.resort; if (!R) return null; const l = R.lifts.find(x => x.name.toLowerCase() === n.toLowerCase()); return l || null; };
 const sCls = (s) => s === 'open' ? 's-open' : s === 'scheduled' ? 's-sched' : /hold/.test(s || '') ? 's-hold' : 's-closed';
 const sCol = {"s-open":"#22c55e","s-sched":"#22c55e","s-hold":"#f59e0b","s-closed":"#8a96a0"};
@@ -924,21 +932,23 @@ function drawMap(r) {
   if (!mapSel || mapLock !== hiZone) { mapSel = MAPZONE[hiZone]; mapLock = hiZone; }
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.m === mapSel));
   const box = $('map'), lcap = $('liftcap'); box.replaceChildren(lcap);
-  const img = new Image(); img.src = 'map-' + mapSel + '.jpg'; img.alt = (mapSel === 'bowl' ? 'Schweitzer Bowl' : 'Outback Bowl') + ' trail map'; box.append(img);
+  const img = new Image(); img.src = MAPIMG[mapSel]; img.alt = (mapSel === 'bowl' ? 'Schweitzer Bowl' : 'Outback Bowl') + ' trail map'; box.append(img);
   const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, 'svg');
-  s.setAttribute('viewBox', '0 0 1920 1484'); s.setAttribute('preserveAspectRatio', 'none');
+  s.setAttribute('viewBox', '0 0 ' + MAPW + ' ' + MAPH); s.setAttribute('preserveAspectRatio', 'none');
   s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Zones ranked: ' + ZR.map((z,i) => (i+1) + '. ' + ZN[z.id].name).join(', '));
   let h = '';
   for (const [id, pts] of Object.entries(ZPOLY[mapSel])) {
     const c = RC[rank[id]], d = 'M' + pts.map(p => p.join(' ')).join(' L') + ' Z';
     h += `<path class="zfill${hiZone && hiZone !== id ? ' dim' : ''}" data-z="${id}" d="${d}" fill="${c}" fill-opacity="${zoneShut(id, r) ? .14 : .34}" stroke="${c}" stroke-width="10" stroke-linejoin="round"${zoneShut(id, r) ? ' stroke-dasharray="30 20"' : ''}/>`;
-    const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    const [cx, cy] = BADGE[id];
     const shut = zoneShut(id, r);
     h += `<g class="badge" data-z="${id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="${hiZone === id ? 96 : 82}" fill="${c}" stroke="#fff" stroke-width="${hiZone === id ? 16 : 10}"/><text x="${cx}" y="${cy + 36}" text-anchor="middle" class="bn">${shut ? '–' : rank[id] + 1}</text></g>`;
   }
   for (const [nm, [p1, p2]] of Object.entries(LIFTLINES[mapSel])) {
     const l = liftStatus(nm), c = sCol[sCls(l && l.status)];
-    h += `<g class="lift" data-l="${nm}" style="cursor:pointer"><line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="#fff" stroke-width="26" stroke-linecap="round" opacity=".9"/><line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="${c}" stroke-width="14" stroke-linecap="round"${l && l.status === 'closed' ? ' stroke-dasharray="6 26"' : ''}/><line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="transparent" stroke-width="70"/></g>`;
+    const at = t => (p1[0] + (p2[0] - p1[0]) * t).toFixed(1) + ' ' + (p1[1] + (p2[1] - p1[1]) * t).toFixed(1), g = LIFTGAP[nm], d = g ? `M${at(0)}L${at(g[0])}M${at(g[1])}L${at(1)}` : `M${at(0)}L${at(1)}`;
+    const dots = (r, f) => [p1, p2].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${f}"/>`).join('');
+    h += `<g class="lift" data-l="${nm}" style="cursor:pointer"><path d="${d}" stroke="#fff" stroke-width="22" stroke-linecap="round"/>${dots(20, '#fff')}<path d="${d}" stroke="${c}" stroke-width="12" stroke-linecap="round"${l && l.status === 'closed' ? ' stroke-dasharray="6 24"' : ''}/>${dots(14, c)}<path d="M${at(0)}L${at(1)}" stroke="transparent" stroke-width="70" stroke-linecap="round"/></g>`;
   }
   s.innerHTML = h;
   s.querySelectorAll('.lift').forEach(g => g.addEventListener('click', (e) => { e.stopPropagation(); const l = liftStatus(g.dataset.l), lc = $('liftcap'); lc.textContent = g.dataset.l + ': ' + sTxt(l); lc.hidden = false; clearTimeout(lc._t); lc._t = setTimeout(() => lc.hidden = true, 3500); }));

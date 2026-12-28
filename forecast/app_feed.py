@@ -1,7 +1,7 @@
-"""Writes app.json, the data feed for the Schwiz Forecast iPhone app, from a built site folder.
+"""Writes app.json, the data feed for the Schweitzer Forecast iPhone app, from a built site folder.
 The score and the notes are computed by the page's own JavaScript, so this opens the page in headless Chrome and reads
 them out: the app and the site can never disagree. Lift, run and acreage data from the resort sits under
-"resort"; the zone cards under "days" name open runs, "maps" points at its trail map images,
+"resort"; the zone cards under "days" name open runs, "maps" points at our own trail map images,
 and "events" is text only.
 site_patch.py calls run() last. A failure here never stops the site: the app keeps getting the last good feed, whose own
 "generated" time tells it (and the user) how old it is. Only ever add fields; installed apps depend on the ones here."""
@@ -25,10 +25,10 @@ const o={v:1,generated:iso(D.generated),season:{closedToday:CLOSED,focus:sel},
  resort:R?{updated:R.updated,openAcres:+R.open_acres||null,totalAcres:+R.total_acres||null,lifts:R.lifts.map(l=>({name:l.name,area:l.area,status:l.status,hours:/closed/i.test(l.hours||'')?'':l.hours||''})),
   runs:R.trails.map(t=>({name:t.name,chair:t.chair||'',status:t.status,groomed:(t.groomed||'No')!=='No'}))}:null};
 // The trail maps, with the zone outlines and lift lines as fractions of the image (0 to 1), so a new image and outlines reach the app without an update.
-const MW=1920,MH=1484,pt=p=>[Math.round(p[0]/MW*1e4)/1e4,Math.round(p[1]/MH*1e4)/1e4],mid=(P,k)=>P.reduce((a,p)=>a+p[k],0)/P.length;
-o.maps=Object.keys(ZPOLY).map(m=>({id:m,name:(document.querySelector('.tab[data-m="'+m+'"]')||{}).textContent||m,credit:(document.querySelector('.mapcard .credit')||{}).textContent||'',
- zones:Object.entries(ZPOLY[m]).map(([id,P])=>({id,outline:P.map(pt),badge:pt([mid(P,0),mid(P,1)])})),
- lifts:Object.entries(LIFTLINES[m]).map(([name,L])=>({name,from:pt(L[0]),to:pt(L[1])}))}));
+const MW=MAPW,MH=MAPH,pt=p=>[Math.round(p[0]/MW*1e4)/1e4,Math.round(p[1]/MH*1e4)/1e4];
+o.maps=Object.keys(ZPOLY).map(m=>({id:m,image:MAPIMG[m],name:(document.querySelector('.tab[data-m="'+m+'"]')||{}).textContent||m,credit:(document.querySelector('.mapcard .credit')||{}).textContent||'',
+ zones:Object.entries(ZPOLY[m]).map(([id,P])=>({id,outline:P.map(pt),badge:pt(BADGE[id])})),
+ lifts:Object.entries(LIFTLINES[m]).map(([name,L])=>({name,from:pt(L[0]),to:pt(L[1]),labelGap:LIFTGAP[name]||null}))}));
 // Events are text only: no resort photos and not their tagline, just the facts, our own word for the kind of event, and a link to their page.
 const KIND=[[/race|compet/i,'Race or competition'],[/music/i,'Live music'],[/food|drink/i,'Food and drink'],[/demo/i,'Gear demo'],[/festival/i,'Festival'],[/holiday/i,'Holiday event'],[/nightlife/i,'Night out'],[/free/i,'Free event'],[/communit/i,'Community event']];
 o.events=(D.events||[]).filter(e=>(e.end||e.start)>=D.report[0].day).map(e=>{const di=D.report.findIndex(r=>r.day>=e.start&&r.day<=(e.end||e.start)),k=KIND.find(x=>(e.tags||[]).some(t=>x[0].test(t)));
@@ -57,7 +57,7 @@ def build(out):
         raise ValueError("missing days, scores or blocks")
     # The address changes with the image, so the app downloads a map again only when it's a new one.
     for m in o["maps"]:
-        f = os.path.join(out, "map-%s.jpg" % m["id"])
+        f = os.path.join(out, m["image"])
         m["image"] = SITE + os.path.basename(f) + "?v=" + hashlib.sha1(open(f, "rb").read()).hexdigest()[:10] if os.path.exists(f) else None
     # app_text.json: wording and banner the app shows, editable without an App Store update. NWS alerts use the banner too.
     try: o["app"] = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "app_text.json")))
