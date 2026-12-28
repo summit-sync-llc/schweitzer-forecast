@@ -1,6 +1,6 @@
 # Schweitzer ski forecast: hosted site
 
-Static site for `ski.vexoapp.ai`. A GitHub Actions job rebuilds it every 30 minutes and publishes it to the `gh-pages` branch, which GitHub Pages serves.
+Static site for `schweitzer.summit-sync.com`. A GitHub Actions job rebuilds it every 30 minutes and publishes it to the `gh-pages` branch, which GitHub Pages serves. The old address, `ski.vexoapp.ai`, forwards here from the `ski-redirect` repo.
 It is fully separate from the VEXO app: no shared code, no shared hosting, no access to the Netlify account.
 
 ```
