@@ -277,7 +277,6 @@ try:
         events.append(dict(name=H_.unescape(e.get("name") or "").strip(), sub=H_.unescape(e.get("subtitle") or "").strip(),
                            start=st, end=iso(e.get("endDate") or "") or st, date=H_.unescape(e.get("formattedDate") or "").replace("\u2014", "–"),
                            url="https://www.schweitzer.com" + (e.get("targetUrl") or "/things-to-do/events"),
-                           img=("https://www.schweitzer.com" + e["mobileImageUrl"]) if e.get("mobileImageUrl") else None,
                            tags=[t.get("displayName") for t in (e.get("types") or []) if t.get("displayName") and t.get("displayName") != "Featured"][:3]))
     events.sort(key=lambda e: e["start"])
     if not events: errors.append("Schweitzer events (none found)")
