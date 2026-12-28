@@ -237,8 +237,8 @@ details>summary{cursor:pointer}
 .evb{width:34px;height:34px;border-radius:50%;border:1px solid #2a2b36;background:#14151c;color:#e6e9f0;font-size:20px;line-height:1;cursor:pointer}.evb:hover{background:#1e2029}
 .evs{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 2px 6px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
 .ev{flex:0 0 min(72vw,250px);scroll-snap-align:start;background:#101118;border:1px solid #1d1d27;border-radius:14px;overflow:hidden;text-decoration:none;color:inherit;display:flex;flex-direction:column}
-.ev:hover{border-color:#3a3b4a}.ev .evim{height:120px;background:#1a1b24 center/cover no-repeat;position:relative}
-.ev .evdt{position:absolute;left:10px;top:10px;background:#000c;border-radius:10px;padding:4px 9px;text-align:center;font:800 22px/1 "Big Shoulders Display",sans-serif;color:#fff}.ev .evdt small{display:block;font:600 10px/1.3 Inter,sans-serif;letter-spacing:.6px;color:#c9b8ff;text-transform:uppercase}
+.ev:hover{border-color:#3a3b4a}.ev .evhd{display:flex;gap:10px;align-items:center;margin-bottom:2px}
+.ev .evdt{flex:0 0 auto;min-width:28px;background:#1c1d27;border-radius:10px;padding:4px 9px;text-align:center;font:800 22px/1 "Big Shoulders Display",sans-serif;color:#fff}.ev .evdt small{display:block;font:600 10px/1.3 Inter,sans-serif;letter-spacing:.6px;color:#c9b8ff;text-transform:uppercase}
 .ev .evbd{padding:10px 12px 12px;display:grid;gap:4px;background:none;border-radius:0}.ev b{font:700 19px/1.1 "Big Shoulders Display",sans-serif;color:#fff}.ev .evsub{font-size:13px;color:#aab3c2}.ev .evwhen{font-size:12px;color:#8d97a8}
 .ev .evtg{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}.ev .evtg span{font-size:10px;padding:2px 7px;border-radius:999px;background:#1c1d27;color:#b9c1cf}.ev .evsk{font-size:11px;font-weight:700;color:#e9d5ff}
 .evm{flex:0 0 auto;writing-mode:vertical-rl;transform:rotate(180deg);font:800 15px "Big Shoulders Display",sans-serif;letter-spacing:2px;color:#6b7383;align-self:center;scroll-snap-align:start}
@@ -1447,13 +1447,13 @@ function events() {
     const d = new Date(e.start + 'T12:00:00Z'), m = MON[d.getUTCMonth()];
     if (m !== lastM) { box.append(el('span', 'evm', m)); lastM = m; }
     const a = el('a', 'ev'); a.href = e.url; a.target = '_blank'; a.rel = 'noopener';
-    const im = el('div', 'evim'); if (e.img) im.style.backgroundImage = 'url("' + e.img + '")';
-    const dt = el('div', 'evdt'); dt.append(el('small', null, m), String(d.getUTCDate())); im.append(dt);
-    const bd = el('div', 'evbd'); bd.append(el('b', null, e.name)); if (e.sub) bd.append(el('span', 'evsub', e.sub)); bd.append(el('span', 'evwhen', e.date));
+    // Text only (Ryan 12/28): no resort event photos.
+    const hd = el('div', 'evhd'), dt = el('div', 'evdt'); dt.append(el('small', null, m), String(d.getUTCDate())); hd.append(dt, el('b', null, e.name));
+    const bd = el('div', 'evbd'); bd.append(hd); if (e.sub) bd.append(el('span', 'evsub', e.sub)); bd.append(el('span', 'evwhen', e.date));
     const di = D.report.findIndex(r => r.day >= e.start && r.day <= (e.end || e.start));
     if (di >= 0) bd.append(el('span', 'evsk', (di === 0 ? 'Today' : D.report[di].label.split(' ')[0]) + ': Stoke ' + stokeScore(di).s + '/10'));
     if (e.tags && e.tags.length) { const tg = el('div', 'evtg'); e.tags.forEach(t => tg.append(el('span', null, t))); bd.append(tg); }
-    a.append(im, bd); box.append(a);
+    a.append(bd); box.append(a);
   }
   document.querySelectorAll('.evb').forEach(b => b.onclick = () => box.scrollBy({left: +b.dataset.d * box.clientWidth * 0.85, behavior: 'smooth'}));
 }
