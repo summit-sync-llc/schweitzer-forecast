@@ -10,7 +10,7 @@ SITE = "https://schweitzer.summit-sync.com/"
 LIVE = "https://raw.githubusercontent.com/summit-sync-llc/schweitzer-forecast/gh-pages/app.json"
 CHROME = next((p for p in (shutil.which(c) for c in ("google-chrome", "chromium", "chromium-browser")) if p), "/opt/pw-browsers/chromium")
 PROBE = r"""
-try{const r1=x=>x==null?null:Math.round(x*10)/10,r0=x=>x==null?null:Math.round(x),iso=t=>new Date(t).toISOString().slice(0,19)+'Z';
+try{window.__app=true;delete _uq.say;_held=null;const r1=x=>x==null?null:Math.round(x*10)/10,r0=x=>x==null?null:Math.round(x),iso=t=>new Date(t).toISOString().slice(0,19)+'Z';
 const T=id=>{const e=document.getElementById(id);return e&&!e.hidden?e.textContent.trim():''},R=D.resort;
 const o={v:1,generated:iso(D.generated),season:{closedToday:CLOSED,focus:sel},
  days:D.report.map((r,i)=>{const k=stokeScore(i);return{date:r.day,label:r.label,score:k.s,color:GC(k.s),rating:GW(k.s),line:k.line,why:k.why2,summary:daySum(i),verdict:GW(k.s),snow:r1(daySnow(i).snow),confidence:r.conf,
