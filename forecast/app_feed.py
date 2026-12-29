@@ -38,6 +38,30 @@ D.report.forEach((r,i)=>{const ZR=zonesRanked(r),rank=Object.fromEntries(ZR.map(
  ZR.forEach((z,n)=>{hiZone=z.id;zoneReport(r,rank);const shut=zoneShut(z.id,r);
   Object.assign(o.days[i].zones[n],{open:!shut,badge:shut?'\u2013':String(n+1),color:RC[n],faces:ZN[z.id].faces,report:X('.zrt').join(' '),caution:X('.zri').join(' '),runsLabel:X('.zrk')[0]||'',
    runs:[...B.querySelectorAll('.rchip')].map(e=>({name:e.textContent.replace(/ · groomed$/,''),groomed:e.classList.contains('g')})),lifts:ZCHAIRS[z.id]||[]})})});
+// "page": everything else the website shows, for the version of the app that is laid out like the website (12/29). Text comes from
+// the page's own elements, one day at a time. In its own try, so a page change here can never cost the app its forecast.
+// Left out on purpose: the resort's written report and its webcam pictures (cams are names and links).
+try{const Q=(q,b)=>[...(b||document).querySelectorAll(q)],t1=e=>e?e.textContent.replace(/\s+/g,' ').trim():'',G=TL.filter(x=>x.gday>=0),cell=v=>v==null?null:r1(v);
+ const LV={Summit:['ss',null,'ts','wcs'],Village:['sv','rv','tv','wcv'],Outback:['sb','rb','tb','wcb']};
+ const side=b=>Object.fromEntries(Object.entries(LV).map(([n,[s,r,t,w]])=>[n.toLowerCase(),{snow:cell(b[s]),rain:r?(b[r]==null?null:Math.round(b[r]*100)/100):null,temp:r0(b[t]),warm:b[t]!=null&&b[t]>32,chill:b[w]===undefined?null:r0(b[w])}]));
+ const P={updated:t1($('gen')),legend:t1(document.querySelector('.legend-h'))};
+ P.days=D.report.map((r,i)=>{pick(i);return{date:r.day,stokeLabel:t1($('skday')),line:t1($('skline')),why:t1($('skwhy')),story:Q('#skstory li').map(li=>{const h=t1(li.querySelector('b'));return{label:h,text:t1(li).slice(h.length).trim()}}),
+   lede:t1($('lede')),title:t1($('dtitle')),confidence:t1($('dconf')),flags:Q('#dflags li').map(li=>({text:t1(li),crowd:li.classList.contains('crowd')})),
+   wind:t1($('wind').querySelector('span')),windTo:r.transport&&r.transport.mag>=20?r.transport.to:null,plan:Q('#tips li').map(t1),
+   blocks:G.map((x,k)=>[x,k]).filter(([x])=>x.gday===i).map(([x,k])=>{pickB(k);const B=$('bdet');return{name:x.lab,hours:x.hrs,date:x.date,start:iso(x.start),end:iso(x.end),note:t1(B.querySelector('.bsum')),
+     levels:side(x.b),extra:Q('.bl',B).map(l=>Q('small.bn',l).map(t1).join(' · ')),freezing:x.b.fz==null?null:Math.round(x.b.fz/100)*100,gust:r0(x.b.g),
+     models:Object.entries(x.b.models||{}).map(([name,v])=>({name,levels:side(v),freezing:v.fz==null?null:Math.round(v.fz/100)*100,gust:r0(v.g)})),modelNote:t1(B.querySelector('.nerd .note'))}})}});
+ const N=$('now');P.now=N&&!N.hidden?{title:'Right now',updated:t1(N.querySelector('.nh span')),rows:Q('tbody tr',N).map(tr=>({label:t1(tr.querySelector('th')),cells:Q('td',tr).map(td=>{const n=t1(td.querySelector('small')),v=t1(td);return{value:n?v.slice(0,v.length-n.length).trim():v,note:n}})})),
+   chips:Q('.nf>span',N).map(e=>{const v=t1(e.querySelector('b')),a=t1(e);return{label:a.slice(0,a.length-v.length).trim(),value:v}}),snowpack:t1(N.querySelector('.spk'))}:null;
+ P.snowMaps=(D.snowmaps||[]).map(m=>({id:m.id,label:m.label,image:m.file}));P.snowMapsNote=t1(document.querySelector('#maps-sec .note'));
+ P.nws={title:t1(document.querySelector('#afd b')),messages:Q('#afd li').map(t1),periods:(D.nws||[]).map(p=>({name:p.name,text:p.text}))};
+ P.avalanche=D.avy?{headline:t1($('avyhead')),note:t1(document.querySelector('#avy-sec .note')),problems:(D.avy.problems||[]).map(p=>({name:p.name,likelihood:p.likelihood||null,size:(p.size||[]).join('–'),locations:p.location||[],details:p.discussion||''}))}:null;
+ P.scorecard={note:t1(document.querySelector('#score-sec .note')),line:t1(document.querySelector('#scorebox p')),rows:Q('#scorebox tbody tr').map(tr=>Q('td',tr).map(t1))};
+ P.liftOrder=t1($('liftorder'));P.runs=Q('#runs li').filter(li=>li.querySelector('.rn2')).map(li=>{const n=li.querySelector('.rn2'),d=t1(n.querySelector('small')),name=t1(n).slice(0,t1(n).length-d.length).trim(),t=R.trails.find(x=>x.name===name)||{};return{name,detail:d,difficulty:t.diff||'',groomed:t.groomed||'No'}});
+ P.liftNotes=Q('#lifts li').filter(li=>li.querySelector('.wh')).map(li=>({name:t1(li.querySelector('.lbtn')),note:t1(li.querySelector('.wh'))}));
+ P.cams=(D.cams||[]).map(c=>({title:c.title.replace(/^Cam \d+: /,''),shows:c.zone?ZN[c.zone].name:'',link:c.url}));
+ P.about=Q('details.card').filter(d=>/How this is made/.test(t1(d.querySelector('summary')))).flatMap(d=>Q('p',d).filter(p=>p.id!=='errs').map(t1));
+ o.page=P}catch(e){o.page=null;o.pageError=String(e.stack).slice(0,300)}
 document.body.setAttribute('data-app',JSON.stringify(o));}catch(e){document.body.setAttribute('data-app',JSON.stringify({err:String(e.stack)}))}
 """
 def build(out):
@@ -57,6 +81,10 @@ def build(out):
         raise ValueError("missing days, scores or blocks")
     # The address changes with the image, so the app downloads a map again only when it's a new one.
     for m in o["maps"]:
+        f = os.path.join(out, m["image"])
+        m["image"] = SITE + os.path.basename(f) + "?v=" + hashlib.sha1(open(f, "rb").read()).hexdigest()[:10] if os.path.exists(f) else None
+    if o.pop("pageError", None): print("app feed: page section failed")
+    for m in (o.get("page") or {}).get("snowMaps", []):
         f = os.path.join(out, m["image"])
         m["image"] = SITE + os.path.basename(f) + "?v=" + hashlib.sha1(open(f, "rb").read()).hexdigest()[:10] if os.path.exists(f) else None
     # app_text.json: wording and banner the app shows, editable without an App Store update. NWS alerts use the banner too.
