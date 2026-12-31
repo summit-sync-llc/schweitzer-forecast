@@ -129,6 +129,16 @@ for n, w in (("2026-12-26-630am.json", "2026-12-26T14:40:00Z"), ("2026-12-19-6am
     o = probe(fx(n), w)
     check("off days carry no work jokes (" + n + ")", not o.get("err") and o.get("n", 1) == 0, str(o.get("err") or o.get("bad")))
 PROBE = _P
+# 12/31 Ryan: AM note said "5.0″ of light, dry up top... bony in the trees" over 0″ boxes, with 13″ in 48 h, a 105% snowpack
+# and "all time" skiing, and its Go: runs ignored the best bet (Lakeside Chutes & Colburn). Notes must use the whole picture.
+o = probe(fx("2026-12-31-630am.json"), "2026-12-31T15:10:00Z")
+g0 = o["grid"][0]
+check("12/31 am: no 'bony' on a deep base", "bony" not in g0.lower(), g0[:300])
+check("12/31 am: says it fell overnight", "fell overnight" in g0, g0[:300])
+check("12/31 am: uses the 48 h total", "13" in g0 and "48 h" in g0, g0[:300])
+check("12/31 am: Go: runs come from the best bet", "Go: Lakeside Chutes & Colburn (" in g0, g0[:400])
+check("12/31 am: today still 8", o["s"][0] == 8, str(o["s"]))
+
 # 12/26 Ryan: Monday and Tuesday both 5/10 "saying the same thing". No sentence repeats across days (plan lines aside).
 import re as _re
 for n, w in (("2026-12-26-630am.json", "2026-12-26T19:15:00Z"), ("2026-12-23-3pm.json", "2026-12-23T23:25:00Z"), ("2026-12-22-630am.json", "2026-12-22T15:40:00Z"), ("2026-12-19-6am.json", "2026-12-19T14:40:00Z")):
@@ -146,7 +156,7 @@ check("12/27: overnight is 5, not yesterday's 3", "5″ new" in o["why"][0] and 
 # 12/27 Ryan: 8/10 with 5″ overnight but the note said "Corduroy day... hardpack by 11" and listed 9 chairs. Today's notes use the
 # measured overnight, powder days point at ungroomed runs, and long chair lists are dropped.
 o = probe(fx("2026-12-27-6am.json"), "2026-12-27T15:15:00Z")
-check("12/27: today's notes read the 5 inches, no corduroy", "Corduroy" not in o["grid"][0] and "5.1″" in o["grid"][0] and "Sunnyside Double and" not in o["grid"][0], o["grid"][0][:300])
+check("12/27: today's notes read the 5 inches, no corduroy", "Corduroy" not in o["grid"][0] and ("5.1″" in o["grid"][0] or "5.0″ of it fell overnight" in o["grid"][0]) and "Sunnyside Double and" not in o["grid"][0], o["grid"][0][:300])
 # 12/18 Ryan: nothing on the page may contradict itself. Run the consistency audit on every fixture at several times of day.
 import glob
 for f in sorted(glob.glob(os.path.join(HERE, "fixtures", "*.json"))):

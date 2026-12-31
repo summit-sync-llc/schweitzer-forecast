@@ -1193,6 +1193,7 @@ const FEEL = {
   tooHosed: ["Nothing's open. You're fucked. Wax your skis and sulk.", "Nothing's spinning. Go to Sandpoint and stare at the lake.", "Lifts are closed. Tune your skis and pretend."],
   quiet: [() => 'Quiet night.', () => 'Quiet night. Groomers get their beauty sleep.', () => 'Nothing falling overnight. Cats go to work.', () => 'Dry night. Same snow, fresh cord.']
 };
+FEEL.softDeep = FEEL.soft.filter(l => !/bony|not a fucking dump|Instagram lies|beater car/.test(l));
 function vary(k, x, a) {
   const P = wk(FEEL[k], x && D.report[x.gday] ? D.report[x.gday].day : null), G = TL.filter(q => q.gday >= 0), i = Math.max(0, G.indexOf(x));
   const d0 = new Date(D.report[0].day + 'T12:00:00'), doy = Math.floor((d0 - new Date(d0.getFullYear(), 0, 0)) / 864e5);
@@ -1213,14 +1214,21 @@ function skier(x) {
   const _d0 = D.resort ? daySnow(0) : null, buriedNow = !!_d0 && x.gday >= 0 && x.gday <= 1 && ((_d0.ob || 0) >= 3 || (!EVE && x.gday === 0 && _d0.prior && (_d0.prior.v24 || 0) >= 3) || (_d0.prior && ((_d0.prior.tot || 0) >= 6 || (!EVE && todayBank() >= 5))));  // 12/23: a storm aging out of the 48 h window is still there if it stayed cold  // 12/19 Ryan: 10″ in 48 h = stashes for locals, never 'fat skis away'
   // 12/27 Ryan: today's notes must use the measured overnight (5″ on the stake), not the model's overnight block.
   if (x.gday === 0 && !night && _d0 && (_d0.ob || 0) > 0) tot = Math.max(tot, _d0.ob + (x.k === 'AM' ? now : back(3).filter(q => q.k !== 'ov' && q.gday === 0).reduce((a, q) => a + S(q), 0) + now));
+  // 12/31 Ryan ("put all this together much better", 106% snowpack, 13″ in 48 h, "all time" skiing): today's note says the
+  // measured snow fell overnight, stacks it on the still-soft 48 h total, and never calls a deep base "bony".
+  const ovn = x.gday === 0 && !night && !!_d0 && (_d0.ob || 0) > 0, RT = ovn && buriedNow ? recentTot() : null;
+  const stack = ovn ? Math.max(tot, RT ? RT.tot || 0 : 0) : tot, SP = D.snowpack;
+  const deep = (SP && SP.pct >= 85) || stack >= 6 || (D.resort && D.resort.snow && +((D.resort.snow.village || {}).Last7DaysIn) >= 15);
   const P48 = D.past48, crust = !buriedNow && (back(8).some(q => q.b.tv > 32.5 || (q.b.rv >= 0.02 && q.b.sv < 0.05)) || (i < 6 && !!P48 && (P48.tvmax > 33 || P48.rv > 0.05) && back(8).reduce((a, q) => a + (q.b.ss || 0), 0) < 3)) && b.tv < 32;
   const windy = back(3).concat([x]).some(q => q.b.g >= 25);
   const T = lowOnly ? b.tv : b.ts, rainV = b.rv >= 0.02 && b.sv < 0.05, rainB = b.rb >= 0.02 && b.sb < 0.05;
   let feel;
-  if (tot >= 6) {
-    feel = vary(T <= 20 ? 'blower' : T <= 27 ? 'creamy' : T <= 31 ? 'heavy' : 'concrete', x, {d: tot >= 12 ? 'face-shot deep' : tot >= 8 ? 'boot-top' : 'shin-deep', p: place, n: sn(tot) + (now >= 0.3 && recent >= 0.3 ? ' storm total' : '')});
+  if (ovn && stack >= 6 && stack > tot) {
+    feel = vary(T <= 20 ? 'blower' : T <= 27 ? 'creamy' : T <= 31 ? 'heavy' : 'concrete', x, {d: stack >= 12 ? 'boot-top' : 'shin-deep', p: _d0.prior && _d0.prior.where === 'summit' ? place : ' at the village', n: sn(RT.tot) + ' in ' + RT.h + ' h'}) + ' ' + sn(_d0.ob) + ' of it fell overnight.';
+  } else if (tot >= 6) {
+    feel = vary(T <= 20 ? 'blower' : T <= 27 ? 'creamy' : T <= 31 ? 'heavy' : 'concrete', x, {d: tot >= 12 ? 'face-shot deep' : tot >= 8 ? 'boot-top' : 'shin-deep', p: place, n: sn(tot) + (ovn ? ' overnight' : now >= 0.3 && recent >= 0.3 ? ' storm total' : '')});
   } else if (tot >= 3) {
-    feel = vary('soft', x, {n: sn(tot), q: T <= 20 ? 'light, dry' : T <= 27 ? 'creamy' : T <= 31 ? 'dense' : 'wet, sticky', p: place}) + (crust ? ' A crust lurks underneath, so stay light on your edges.' : '');
+    feel = (ovn ? 'Fell overnight: ' : '') + vary(deep ? 'softDeep' : 'soft', x, {n: sn(tot), q: T <= 20 ? 'light, dry' : T <= 27 ? 'creamy' : T <= 31 ? 'dense' : 'wet, sticky', p: place}) + (crust ? ' A crust lurks underneath, so stay light on your edges.' : '');
   } else if (tot >= 0.3) {
     feel = vary(crust ? 'dust' : T <= 28 ? 'hero' : 'dense', x, sn(tot));
   } else if (b.tv > 34 || rainV) {
@@ -1254,8 +1262,10 @@ function skier(x) {
   const day = D.report[x.gday];
   if (today && !few) {
     // Powder: ungroomed runs first. Firm: groomers first. Only name the chairs when it's a short list (no 9-lift run-on).
-    const pow = tot >= 3, pick = OR.slice().sort((a, c) => pow ? (a.groomed !== 'No') - (c.groomed !== 'No') : (c.groomed !== 'No') - (a.groomed !== 'No')).slice(0, 12).filter((t, j, A) => { const st = ({AM: 0, Mid: 4, PM: 8}[x.k] || 0); return A.length - st >= 4 ? j >= st : true; }).slice(0, 4).map(t => t.name + (pow ? '' : t.groomed !== 'No' ? ' (groomed)' : ''));
-    out.push('Go: ' + pick.join(', ') + (L.ch.length && L.ch.length <= 3 ? ' off ' + L.ch.join(' and ') : '') + '.');
+    // 12/31 Ryan: the runs must match the day's best bet, not the first four on the resort's list.
+    const bz = day && !day.tie ? zonesRanked(day).find(z => zoneOpenOn(z.id, 0)) : null, BZ = bz ? OR.filter(t => (ZCHAIRS[bz.id] || []).includes(t.chair)) : [];
+    const pow = tot >= 3 || stack >= 3, pick = (BZ.length >= 2 ? BZ : OR).slice().sort((a, c) => pow ? (a.groomed !== 'No') - (c.groomed !== 'No') : (c.groomed !== 'No') - (a.groomed !== 'No')).slice(0, 12).filter((t, j, A) => { const st = ({AM: 0, Mid: 4, PM: 8}[x.k] || 0); return A.length - st >= 4 ? j >= st : true; }).slice(0, 4).map(t => t.name + (pow ? '' : t.groomed !== 'No' ? ' (groomed)' : ''));
+    out.push('Go: ' + (BZ.length >= 2 ? ZN[bz.id].name + ' (' + pick.join(', ') + ')' : pick.join(', ')) + (L.ch.length && L.ch.length <= 3 ? ' off ' + L.ch.join(' and ') : '') + '.');
   } else if (!today && day && !day.tie) { const best = (day.zones || []).find(z => zoneOpenOn(z.id, x.gday));
     if (best) out.push('Go: ' + ZN[best.id].name + '.'); }
   const tr = day && day.transport;
