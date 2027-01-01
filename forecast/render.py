@@ -738,7 +738,7 @@ function stokeScore0(i) {
   let skyCap = 10;
   if (blue && gust < 30) { s += 1.5; why2.push('bluebird'); if (firmRisk) skyCap = 3; }
   else if (ccm != null && ccm < 50 && !rain) s += 0.5;
-  else if (ccm != null && ccm >= 85 && eff < 2) { s -= 0.5; why2.push('flat light'); }
+  else if (ccm != null && ccm >= 85 && snow < 3) { s -= 0.5; why2.push('flat light'); }  // 1/1 Ryan: fog docks soft-snow days too, not 3″+ powder days
   const P = D.snowpack;
   if (P && P.pct != null) { if (P.pct < 60) { s -= 0.5; if (isToday) why2.push('thin snowpack'); } else if (P.pct > 120) s += 0.5; }
   s = Math.max(why === 'couch' ? 0 : 1, Math.min(cap, skyCap, Math.round(s)));
@@ -901,7 +901,7 @@ function daySum(i) {
   }
   const flag = w => k.why2.find(x => x.startsWith(w));
   if (flag('bluebird')) out.push(recap ? 'Bluebird, at least.' : 'Bluebird, so bring the good sunglasses.');
-  else if (flag('flat light')) out.push(recap ? 'Schweitzer Sunshine all day. Skiing by Braille.' : 'Schweitzer Sunshine on tap (fog and flat light), so ski the trees or ski by Braille.');
+  else if (flag('flat light')) out.push(recap ? 'Schweitzer Sunshine all day. Skiing by Braille.' : uniq('fog', ['Schweitzer Sunshine on tap (fog and flat light), so ski the trees or ski by Braille.', 'Schweitzer Sunshine all day. Stick to the trees, the only place you can see shit.', 'Socked in with Schweitzer Sunshine. Glades or Braille, your call.', 'Fog and flat light up top. Hug the trees and trust your knees.', 'Pea soup on the hill. Ski the trees, where you get some contrast.'], i, i));
   const g = flag('gusts'); if (g && !recap) out.push(g.replace('gusts', 'Gusts') + ' up top, so upper chairs could go on wind hold.');
   if (!recap && (flag('boilerplate') || flag('resort calls it firm'))) out.push('It\'s firm. Sharpen your edges or sharpen your excuses.');
   if (flag('rain')) out.push('And it\'s raining. On a ski hill. Cool cool cool.');

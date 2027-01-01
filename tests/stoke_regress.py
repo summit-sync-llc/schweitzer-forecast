@@ -142,6 +142,7 @@ check("12/31 am: today still 8", o["s"][0] == 8, str(o["s"]))
 # 1/1: 1″ overnight on an old 14″ read as "boot-top blower". Stacking the 48/72 h total needs 3″+ measured overnight.
 o = probe(fx("2027-01-01-11am.json"), "2027-01-01T19:10:00Z")
 check("1/1: 1 inch overnight is not boot-top", "boot-top" not in o["grid"][0] and "blower" not in o["grid"][0].split("Go:")[0], o["grid"][0][:300])
+check("1/1: fog in score and summary", "flat light" in o["why"][0] and "Schweitzer Sunshine" in o["sum"][0], o["why"][0] + " :: " + o["sum"][0])
 check("1/1: fog in the AM note", "Schweitzer Sunshine" in o["grid"][0], o["grid"][0][:300])
 
 # 12/26 Ryan: Monday and Tuesday both 5/10 "saying the same thing". No sentence repeats across days (plan lines aside).
