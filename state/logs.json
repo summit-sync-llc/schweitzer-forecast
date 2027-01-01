@@ -1069,6 +1069,21 @@
     "Idyle Our T-Bar": "scheduled",
     "Stella Express": "scheduled"
    }
+  },
+  "2027-01-01": {
+   "gust": 14,
+   "status": {
+    "Basin Express": "open",
+    "Creekside Express": "open",
+    "Great Escape Quad": "open",
+    "Lakeview Triple": "open",
+    "Musical Carpet": "open",
+    "Sunnyside Double": "open",
+    "Cedar Park Express": "open",
+    "Colburn Triple": "open",
+    "Idyle Our T-Bar": "open",
+    "Stella Express": "open"
+   }
   }
  },
  "obs": {
@@ -1093,6 +1108,7 @@
   "2026-12-28": 0.0,
   "2026-12-29": 0.0,
   "2026-12-30": 6.0,
-  "2026-12-31": 4.0
+  "2026-12-31": 4.0,
+  "2027-01-01": 4.0
  }
 }
