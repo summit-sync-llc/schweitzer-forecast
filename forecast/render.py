@@ -1223,7 +1223,7 @@ function skier(x) {
   const windy = back(3).concat([x]).some(q => q.b.g >= 25);
   const T = lowOnly ? b.tv : b.ts, rainV = b.rv >= 0.02 && b.sv < 0.05, rainB = b.rb >= 0.02 && b.sb < 0.05;
   let feel;
-  if (ovn && stack >= 6 && stack > tot) {
+  if (ovn && _d0.ob >= 3 && stack >= 6 && stack > tot) {  // 1/1: 1″ on top of an old 14″ is leftovers, not boot-top blower
     feel = vary(T <= 20 ? 'blower' : T <= 27 ? 'creamy' : T <= 31 ? 'heavy' : 'concrete', x, {d: stack >= 12 ? 'boot-top' : 'shin-deep', p: _d0.prior && _d0.prior.where === 'summit' ? place : ' at the village', n: sn(RT.tot) + ' in ' + RT.h + ' h'}) + ' ' + sn(_d0.ob) + ' of it fell overnight.';
   } else if (tot >= 6) {
     feel = vary(T <= 20 ? 'blower' : T <= 27 ? 'creamy' : T <= 31 ? 'heavy' : 'concrete', x, {d: tot >= 12 ? 'face-shot deep' : tot >= 8 ? 'boot-top' : 'shin-deep', p: place, n: sn(tot) + (ovn ? ' overnight' : now >= 0.3 && recent >= 0.3 ? ' storm total' : '')});

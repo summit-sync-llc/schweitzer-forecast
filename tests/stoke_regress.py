@@ -139,6 +139,11 @@ check("12/31 am: uses the 48 h total", "13" in g0 and "48 h" in g0, g0[:300])
 check("12/31 am: Go: runs come from the best bet", "Go: Lakeside Chutes & Colburn (" in g0, g0[:400])
 check("12/31 am: today still 8", o["s"][0] == 8, str(o["s"]))
 
+# 1/1: 1″ overnight on an old 14″ read as "boot-top blower". Stacking the 48/72 h total needs 3″+ measured overnight.
+o = probe(fx("2027-01-01-11am.json"), "2027-01-01T19:10:00Z")
+check("1/1: 1 inch overnight is not boot-top", "boot-top" not in o["grid"][0] and "blower" not in o["grid"][0].split("Go:")[0], o["grid"][0][:300])
+check("1/1: fog in the AM note", "Schweitzer Sunshine" in o["grid"][0], o["grid"][0][:300])
+
 # 12/26 Ryan: Monday and Tuesday both 5/10 "saying the same thing". No sentence repeats across days (plan lines aside).
 import re as _re
 for n, w in (("2026-12-26-630am.json", "2026-12-26T19:15:00Z"), ("2026-12-23-3pm.json", "2026-12-23T23:25:00Z"), ("2026-12-22-630am.json", "2026-12-22T15:40:00Z"), ("2026-12-19-6am.json", "2026-12-19T14:40:00Z")):
