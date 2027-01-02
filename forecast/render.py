@@ -749,7 +749,9 @@ function stokeScore0(i) {
   const ccm = ccs.length ? ccs[Math.floor(ccs.length / 2)] : null, skyObs = isToday ? String(((D.resort.obs || {}).summit || {}).Skies || '') : '';
   const blue = (isToday && /sunny|clear/i.test(skyObs) && !/partly|mostly cloudy/i.test(skyObs)) || (ccm != null && ccm < 30);
   let skyCap = 10;
-  if (blue && gust < 30) { s += 1.5; why2.push('bluebird'); if (firmRisk) skyCap = 3; }
+  // 1/1: a foggy-model morning that the sensors show clear by afternoon is 'fog early, then sun', not a bluebird day.
+  if (isToday && blue && ccm != null && ccm >= 85 && snow < 3 && skyCleared()) { s -= 0.25; why2.push('fog early, then sun'); }
+  else if (blue && gust < 30) { s += 1.5; why2.push('bluebird'); if (firmRisk) skyCap = 3; }
   else if (ccm != null && ccm < 50 && !rain) s += 0.5;
   else if (ccm != null && ccm >= 85 && snow < 3) { if (isToday && skyCleared()) { s -= 0.25; why2.push('fog early, then sun'); } else { s -= 0.5; why2.push('flat light'); } }  // 1/1 Ryan: fog docks soft-snow days too, not 3″+ powder days
   const P = D.snowpack;

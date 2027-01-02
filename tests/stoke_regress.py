@@ -149,6 +149,8 @@ check("1/1: fog in the AM note", "Schweitzer Sunshine" in o["grid"][0], o["grid"
 o = probe(fx("2027-01-01-4pm.json"), "2027-01-02T00:10:00Z")
 check("1/1 4pm: report says it cleared, fog penalty lifted", "fog early, then sun" in o["why"][0] and "flat light" not in o["why"][0], o["why"][0])
 check("1/1 4pm: recap says it broke to sun, not fog all day", "broke to sun" in o["sum"][0] and "all day" not in o["sum"][0], o["sum"][0])
+o = probe(fx("2027-01-01-5pm.json"), "2027-01-02T01:10:00Z")
+check("1/1 5pm: clear evening sensors after a foggy morning is not bluebird", "bluebird" not in o["why"][0] and "fog early, then sun" in o["why"][0], o["why"][0])
 # A brief sun break (sensors partly cloudy) while the models keep fog all afternoon must NOT lift the penalty.
 d = fx("2027-01-01-11am.json"); d["resort"]["obs"]["summit"]["Skies"] = d["resort"]["obs"]["village"]["Skies"] = "Partly Cloudy"
 d["report"][0]["blocks"]["Mid"]["cc"] = d["report"][0]["blocks"]["PM"]["cc"] = 92
