@@ -145,6 +145,24 @@ check("1/1: 1 inch overnight is not boot-top", "boot-top" not in o["grid"][0] an
 check("1/1: fog in score and summary", "flat light" in o["why"][0] and "Schweitzer Sunshine" in o["sum"][0], o["why"][0] + " :: " + o["sum"][0])
 check("1/1: fog in the AM note", "Schweitzer Sunshine" in o["grid"][0], o["grid"][0][:300])
 
+# 1/1 Ryan: "started socked in and then turned out to be a beautiful day". Live sky beats the morning cloud model.
+o = probe(fx("2027-01-01-4pm.json"), "2027-01-02T00:10:00Z")
+check("1/1 4pm: report says it cleared, fog penalty lifted", "fog early, then sun" in o["why"][0] and "flat light" not in o["why"][0], o["why"][0])
+check("1/1 4pm: recap says it broke to sun, not fog all day", "broke to sun" in o["sum"][0] and "all day" not in o["sum"][0], o["sum"][0])
+# A brief sun break (sensors partly cloudy) while the models keep fog all afternoon must NOT lift the penalty.
+d = fx("2027-01-01-11am.json"); d["resort"]["obs"]["summit"]["Skies"] = d["resort"]["obs"]["village"]["Skies"] = "Partly Cloudy"
+d["report"][0]["blocks"]["Mid"]["cc"] = d["report"][0]["blocks"]["PM"]["cc"] = 92
+o = probe(d, "2027-01-01T19:10:00Z")
+check("1/1 brief sun break in model fog: penalty stays", "flat light" in o["why"][0], o["why"][0])
+# Sensors clear and the models agree the afternoon breaks up: penalty lifts, later slot notes drop the fog line.
+d = fx("2027-01-01-11am.json"); d["resort"]["obs"]["summit"]["Skies"] = d["resort"]["obs"]["village"]["Skies"] = "Partly Cloudy"
+o = probe(d, "2027-01-01T20:10:00Z")
+check("1/1 sensors + models clear: penalty lifted", "fog early, then sun" in o["why"][0], o["why"][0])
+# Fog back on the sensors: the penalty comes back.
+d["resort"]["obs"]["summit"]["Skies"] = "Fog"
+o = probe(d, "2027-01-01T21:10:00Z")
+check("1/1 fog returns: penalty back", "flat light" in o["why"][0], o["why"][0])
+
 # 12/26 Ryan: Monday and Tuesday both 5/10 "saying the same thing". No sentence repeats across days (plan lines aside).
 import re as _re
 for n, w in (("2026-12-26-630am.json", "2026-12-26T19:15:00Z"), ("2026-12-23-3pm.json", "2026-12-23T23:25:00Z"), ("2026-12-22-630am.json", "2026-12-22T15:40:00Z"), ("2026-12-19-6am.json", "2026-12-19T14:40:00Z")):

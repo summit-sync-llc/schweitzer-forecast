@@ -609,6 +609,19 @@ function vdict(i) { const r = D.report[i]; if (r.verdict !== 'Firm' || (i === 0 
 // Guard: if today's score falls 3+ points versus an earlier version of today's report, and nothing actually got worse
 // (rain, wind holds, closures), hold the earlier score and say so. Born from 12/15: a 1 PM update with no inches took 8/10 to 2/10.
 let _held = null;
+// 1/1 Ryan: "started socked in and then turned out to be a beautiful day." Live sky beats the morning cloud model, today only.
+// Cleared = the resort's written report says the clouds broke / fog lifted / gave way to sun, OR after 10 AM PT both sensors read
+// sunny, clear or partly cloudy AND the models break up (under 85% cloud) in at least one of today's blocks still ahead (so a brief
+// sun break while the models keep fog all day doesn't count). Fog coming back (sensors back to cloudy/fog) puts the penalty back on the next build.
+function skyCleared() {
+  const R = D.resort; if (!R) return false;
+  const txt = [R.report || ''].concat((R.report_history || []).map(h => typeof h === 'string' ? h : (h && h.t) || '')).join(' ');
+  if (/\b(clouds?|fog|inversion|overcast)\b[^.]{0,80}\b(broke|broken up|lifted|burn(ed|t) off|cleared|gave way|parted)\b|\bgave way to (abundant |bright |blue |some )?(sun|blue)|\bsun (broke|came|popped) (out|through)/i.test(txt)) return true;
+  const O = R.obs || {}, ok = v => /sunny|clear|partly cloudy/i.test(String((v || {}).Skies || '')) && !/fog|mostly cloudy/i.test(String((v || {}).Skies || ''));
+  const h = +new Intl.DateTimeFormat('en-US', {timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23'}).format(new Date());
+  const nowT = Date.now(), rest = TL.filter(q => q.gday === 0 && q.k !== 'ov' && q.end > nowT && q.b.cc != null);
+  return h >= 10 && ok(O.summit) && ok(O.village) && rest.some(q => q.b.cc < 85);
+}
 function stokeScore(i) {
   const k = stokeScore0(i);
   if (i !== 0 || !D.resort || CLOSED || !(D.resort.report_history || []).length) return k;
@@ -738,7 +751,7 @@ function stokeScore0(i) {
   let skyCap = 10;
   if (blue && gust < 30) { s += 1.5; why2.push('bluebird'); if (firmRisk) skyCap = 3; }
   else if (ccm != null && ccm < 50 && !rain) s += 0.5;
-  else if (ccm != null && ccm >= 85 && snow < 3) { s -= 0.5; why2.push('flat light'); }  // 1/1 Ryan: fog docks soft-snow days too, not 3″+ powder days
+  else if (ccm != null && ccm >= 85 && snow < 3) { if (isToday && skyCleared()) { s -= 0.25; why2.push('fog early, then sun'); } else { s -= 0.5; why2.push('flat light'); } }  // 1/1 Ryan: fog docks soft-snow days too, not 3″+ powder days
   const P = D.snowpack;
   if (P && P.pct != null) { if (P.pct < 60) { s -= 0.5; if (isToday) why2.push('thin snowpack'); } else if (P.pct > 120) s += 0.5; }
   s = Math.max(why === 'couch' ? 0 : 1, Math.min(cap, skyCap, Math.round(s)));
@@ -901,6 +914,7 @@ function daySum(i) {
   }
   const flag = w => k.why2.find(x => x.startsWith(w));
   if (flag('bluebird')) out.push(recap ? 'Bluebird, at least.' : 'Bluebird, so bring the good sunglasses.');
+  else if (flag('fog early')) out.push(recap ? 'Schweitzer Sunshine early, then it broke to sun.' : uniq('fogclr', ['Socked in early, now the fog is breaking. Get up high.', 'Schweitzer Sunshine burned off. Real sun now, go get it.', 'Fog early, sun now. The good light is up top.'], i, i));
   else if (flag('flat light')) out.push(recap ? 'Schweitzer Sunshine all day. Skiing by Braille.' : uniq('fog', ['Schweitzer Sunshine on tap (fog and flat light), so ski the trees or ski by Braille.', 'Schweitzer Sunshine all day. Stick to the trees, the only place you can see shit.', 'Socked in with Schweitzer Sunshine. Glades or Braille, your call.', 'Fog and flat light up top. Hug the trees and trust your knees.', 'Pea soup on the hill. Ski the trees, where you get some contrast.'], i, i));
   const g = flag('gusts'); if (g && !recap) out.push(g.replace('gusts', 'Gusts') + ' up top, so upper chairs could go on wind hold.');
   if (!recap && (flag('boilerplate') || flag('resort calls it firm'))) out.push('It\'s firm. Sharpen your edges or sharpen your excuses.');
@@ -1273,7 +1287,7 @@ function skier(x) {
   else if (b.g >= 28 && tr && tr.mag >= 60 && !hosed) out.push('Ridge wind is scouring the ' + cmp(tr.frm) + ' faces and loading pockets on the ' + cmp(tr.to) + '-facing lees.');
   if (b.vt != null && b.vt < b.tv - 1) out.push(b.vlc >= 60 && b.cc < 60 ? "Inversion: town's socked in fog while you're in the sun. Gloat accordingly." : "Inversion: it's warmer up here than in town.");
   if (b.cc < 50 && b.tv >= 30 && tot < 1 && !rainV) out.push('Sun clock: E faces soften around 10, S by 12:30, W after 2. Chase it clockwise.');
-  if (b.cc >= 85) out.push(today ? (OR.some(t => t.glades) ? "Schweitzer Sunshine, so you can't see a thing. Hide in the trees." : "Schweitzer Sunshine, so you can't see a thing. No trees open to hide in, so squint and pray you don't eat shit.") : vary('flat', x));
+  if (b.cc >= 85 && !(today && x.k !== 'AM' && skyCleared())) out.push(today ? (OR.some(t => t.glades) ? "Schweitzer Sunshine, so you can't see a thing. Hide in the trees." : "Schweitzer Sunshine, so you can't see a thing. No trees open to hide in, so squint and pray you don't eat shit.") : vary('flat', x));
   if (x.k === 'PM' && tot < 3 && (rainV || crust || few || b.tv > 34) && !out.some(t => /Pucci|Taps|Yurt|Sky House|Powder Hound/.test(t))) out.push('Après early: ' + barTip(x.gday, 3));
   return out.join(' ');
 }
